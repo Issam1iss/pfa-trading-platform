@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  currencyapi:
+    image: mzeshawn/currencyarchiveapi:latest
+    container_name: currencyapi
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - trading-network
+
+  # Optionnel : Votre backend Spring Boot
+  # backend:
+  #   build: .
+  #   container_name: pfa-backend
+  #   ports:
+  #     - "8081:8081"
+  #   depends_on:
+  #     - currencyapi
+  #   environment:
+  #     - CURRENCY_API_URL=http://currencyapi:8080
+  #   networks:
+  #     - trading-network
+
+networks:
+  trading-network:
+    driver: bridge

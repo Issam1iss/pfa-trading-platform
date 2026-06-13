@@ -1,0 +1,638 @@
+// src/components/editor/StrategyEditor.jsx
+import React, { useState, useCallback, useRef } from 'react';
+import ReactFlow, {
+    addEdge,
+    applyNodeChanges,
+    applyEdgeChanges,
+    Background,
+    Controls,
+    MiniMap,
+    Panel
+} from 'reactflow';
+import 'reactflow/dist/style.css';
+
+import IndicatorNode from './nodes/IndicatorNode';
+import ConditionNode from './nodes/ConditionNode';
+import ActionNode from './nodes/ActionNode';
+import ExitConditionNode from './nodes/ExitConditionNode';
+import BacktestResults from './BacktestResults';
+import CandleModal from './CandleModal';
+import Sidebar from './Sidebar';
+
+const nodeTypes = {
+    indicator: IndicatorNode,
+    condition: ConditionNode,
+    action: ActionNode,
+    exit: ExitConditionNode,
+};
+
+// Nœuds initiaux avec 2 indicateurs SMA pour tester le crossover
+const initialNodes = [
+    {
+        id: '1',
+        type: 'indicator',
+        position: { x: 350, y: 100 },
+        data: {
+            type: 'SMA',
+            period: 20,
+            label: 'SMA Lent'
+        }
+    },
+    {
+        id: '2',
+        type: 'indicator',
+        position: { x: 350, y: 250 },
+        data: {
+            type: 'SMA',
+            period: 5,
+            label: 'SMA Rapide'
+        }
+    },
+    {
+        id: '3',
+        type: 'condition',
+        position: { x: 600, y: 175 },
+        data: {
+            operator: 'cross_over',
+            leftSource: '2',
+            rightSource: '1',
+            label: 'Croisement HAUT'
+        }
+    },
+    {
+        id: '4',
+        type: 'action',
+        position: { x: 850, y: 175 },
+        data: {
+            action: 'BUY',
+            label: 'Achat'
+        }
+    },
+    {
+        id: '5',
+        type: 'exit',
+        position: { x: 850, y: 300 },
+        data: {
+            exitType: 'both',
+            stopLossPct: 2,
+            takeProfitPct: 5,
+            label: 'Stop Loss / Take Profit'
+        }
+    },
+];
+
+const initialEdges = [
+    {
+        id: 'e1-3',
+        source: '1',
+        target: '3',
+        sourceHandle: 'out',
+        targetHandle: 'in',
+        animated: true,
+        style: { stroke: '#888', strokeWidth: 2 }
+    },
+    {
+        id: 'e2-3',
+        source: '2',
+        target: '3',
+        sourceHandle: 'out',
+        targetHandle: 'in',
+        animated: true,
+        style: { stroke: '#888', strokeWidth: 2 }
+    },
+    {
+        id: 'e3-4',
+        source: '3',
+        target: '4',
+        sourceHandle: 'out',
+        targetHandle: 'in',
+        animated: true,
+        style: { stroke: '#4c1d95', strokeWidth: 2 }
+    },
+    {
+        id: 'e4-5',
+        source: '4',
+        target: '5',
+        sourceHandle: 'out',
+        targetHandle: 'in',
+        animated: true,
+        style: { stroke: '#8b5cf6', strokeWidth: 2 }
+    },
+];
+
+export default function StrategyEditor() {
+    const [nodes, setNodes] = useState(initialNodes);
+    const [edges, setEdges] = useState(initialEdges);
+    const [results, setResults] = useState(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [selectedNode, setSelectedNode] = useState(null);
+    const [showCandles, setShowCandles] = useState(false);
+    const [showParamsPanel, setShowParamsPanel] = useState(false);
+    const [candleData, setCandleData] = useState([]);
+    
+    // Paramètres du backtest
+    const [backtestParams, setBacktestParams] = useState({
+        initialCapital: 10000,
+        commission: 1,
+        slippage: 0.0001,
+        positionSize: 10000,
+        baseCurrency: 'EUR',
+        targetCurrency: 'USD',
+        startDate: '2024-01-01',
+        endDate: '2024-12-31'
+    });
+    
+    const reactFlowWrapper = useRef(null);
+    const [reactFlowInstance, setReactFlowInstance] = useState(null);
+
+    const onNodesChange = useCallback(
+        (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
+        []
+    );
+
+    const onEdgesChange = useCallback(
+        (changes) => setEdges((eds) => applyEdgeChanges(changes, eds)),
+        []
+    );
+
+    const onConnect = useCallback(
+        (params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#888', strokeWidth: 2 } }, eds)),
+        []
+    );
+
+    const onNodeClick = useCallback((event, node) => {
+        setSelectedNode(node);
+    }, []);
+
+    const onPaneClick = useCallback(() => {
+        setSelectedNode(null);
+    }, []);
+
+    // Mettre à jour les données d'un nœud
+    const updateNodeData = useCallback((nodeId, newData) => {
+        setNodes((nds) =>
+            nds.map((node) =>
+                node.id === nodeId
+                    ? { ...node, data: { ...node.data, ...newData } }
+                    : node
+            )
+        );
+    }, []);
+
+    // Ajouter un nouveau nœud avec callback de mise à jour
+    const addNode = (type) => {
+        const defaultData = getDefaultData(type);
+        const newNode = {
+            id: `${type}_${Date.now()}`,
+            type: type,
+            position: { x: Math.random() * 400 + 350, y: Math.random() * 400 + 100 },
+            data: {
+                ...defaultData,
+                onUpdate: updateNodeData
+            },
+        };
+        setNodes((nds) => nds.concat(newNode));
+    };
+
+    const getDefaultData = (type) => {
+        switch (type) {
+            case 'indicator':
+                return { type: 'SMA', period: 14, label: 'Nouvel Indicateur', onUpdate: updateNodeData };
+            case 'condition':
+                return { operator: '>', label: 'Nouvelle Condition', onUpdate: updateNodeData };
+            case 'action':
+                return { action: 'BUY', label: 'Nouvelle Action', onUpdate: updateNodeData };
+            case 'exit':
+                return { exitType: 'both', stopLossPct: 2, takeProfitPct: 5, label: 'Stop Loss / Take Profit', onUpdate: updateNodeData };
+            default:
+                return { onUpdate: updateNodeData };
+        }
+    };
+
+    // Supprimer le nœud sélectionné
+    const deleteSelectedNode = () => {
+        if (selectedNode) {
+            setNodes((nds) => nds.filter((node) => node.id !== selectedNode.id));
+            setEdges((eds) => eds.filter(
+                (edge) => edge.source !== selectedNode.id && edge.target !== selectedNode.id
+            ));
+            setSelectedNode(null);
+        }
+    };
+
+    // Exporter la stratégie en JSON
+    const exportStrategy = () => {
+        // Nettoyer les fonctions des données avant export
+        const cleanNodes = nodes.map(node => {
+            const { onUpdate, ...cleanData } = node.data;
+            return {
+                id: node.id,
+                type: node.type,
+                position: node.position,
+                data: cleanData
+            };
+        });
+        
+        const strategy = {
+            nodes: cleanNodes,
+            edges: edges.map(edge => ({
+                id: edge.id,
+                source: edge.source,
+                target: edge.target,
+                sourceHandle: edge.sourceHandle,
+                targetHandle: edge.targetHandle
+            })),
+            exportedAt: new Date().toISOString(),
+            version: '2.0'
+        };
+        
+        const dataStr = JSON.stringify(strategy, null, 2);
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        const exportFileDefaultName = `strategy_${Date.now()}.json`;
+        
+        const linkElement = document.createElement('a');
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', exportFileDefaultName);
+        linkElement.click();
+    };
+
+    // Importer une stratégie depuis JSON
+    const importStrategy = (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const strategy = JSON.parse(e.target.result);
+                if (strategy.nodes && strategy.edges) {
+                    // Réattacher les fonctions de callback
+                    const nodesWithCallbacks = strategy.nodes.map(node => ({
+                        ...node,
+                        data: {
+                            ...node.data,
+                            onUpdate: updateNodeData
+                        }
+                    }));
+                    setNodes(nodesWithCallbacks);
+                    setEdges(strategy.edges);
+                    alert('Stratégie importée avec succès !');
+                } else {
+                    alert('Format de fichier invalide');
+                }
+            } catch (error) {
+                console.error('Erreur lors de l\'import:', error);
+                alert('Erreur lors de l\'import du fichier');
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    };
+
+    // Exécuter le backtest
+    const handleRunBacktest = async (params = backtestParams) => {
+        const strategyData = {
+            nodes: nodes.map(node => ({
+                id: node.id,
+                type: node.type,
+                data: node.data
+            })),
+            edges: edges.map(edge => ({
+                source: edge.source,
+                target: edge.target
+            })),
+            parameters: {
+                initialCapital: params.initialCapital,
+                commission: params.commission,
+                slippage: params.slippage,
+                positionSize: params.positionSize,
+                baseCurrency: params.baseCurrency,
+                targetCurrency: params.targetCurrency,
+                startDate: params.startDate,
+                endDate: params.endDate
+            }
+        };
+
+        setIsLoading(true);
+
+        try {
+            console.log("=== ENVOI DE LA STRATÉGIE ===");
+            console.log("Nœuds:", strategyData.nodes.length);
+            console.log("Edges:", strategyData.edges.length);
+            console.log("Paramètres:", strategyData.parameters);
+            
+            const response = await fetch('/api/backtest/run', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(strategyData),
+            });
+
+            console.log("Statut réponse:", response.status);
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error("Erreur réponse:", errorText);
+                throw new Error(`Erreur serveur: ${response.status} - ${errorText}`);
+            }
+
+            const result = await response.json();
+            console.log("=== RÉSULTAT REÇU ===");
+            
+            setResults(result);
+            if (result.candles) {
+                setCandleData(result.candles);
+            }
+
+        } catch (error) {
+            console.error("=== ERREUR ===");
+            console.error("Message:", error.message);
+            alert(`Impossible de récupérer les résultats: ${error.message}\n\nVérifie la console du backend.`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    // Nettoyer le canvas
+    const clearCanvas = () => {
+        if (window.confirm('Êtes-vous sûr de vouloir effacer toute la stratégie ?')) {
+            setNodes([]);
+            setEdges([]);
+        }
+    };
+
+    // Panneau de paramètres flottant
+    const ParametersPanel = () => (
+        <div style={{
+            position: 'fixed',
+            right: '20px',
+            bottom: '20px',
+            backgroundColor: '#1e293b',
+            borderRadius: '12px',
+            padding: '20px',
+            border: '1px solid #334155',
+            width: '300px',
+            zIndex: 200,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.3)'
+        }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
+                <h4 style={{ color: '#f8fafc', margin: 0 }}>⚙️ Paramètres du Backtest</h4>
+                <button 
+                    onClick={() => setShowParamsPanel(false)} 
+                    style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '18px' }}
+                >
+                    ✕
+                </button>
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Capital initial (€)</label>
+                <input
+                    type="number"
+                    value={backtestParams.initialCapital}
+                    onChange={(e) => setBacktestParams({...backtestParams, initialCapital: parseFloat(e.target.value)})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Commission (€)</label>
+                <input
+                    type="number"
+                    step="0.1"
+                    value={backtestParams.commission}
+                    onChange={(e) => setBacktestParams({...backtestParams, commission: parseFloat(e.target.value)})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Slippage (%)</label>
+                <input
+                    type="number"
+                    step="0.0001"
+                    value={backtestParams.slippage}
+                    onChange={(e) => setBacktestParams({...backtestParams, slippage: parseFloat(e.target.value)})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Taille position (€)</label>
+                <input
+                    type="number"
+                    value={backtestParams.positionSize}
+                    onChange={(e) => setBacktestParams({...backtestParams, positionSize: parseFloat(e.target.value)})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Paire de devises</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                        value={backtestParams.baseCurrency}
+                        onChange={(e) => setBacktestParams({...backtestParams, baseCurrency: e.target.value})}
+                        style={{ flex: 1, padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    >
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                        <option value="GBP">GBP</option>
+                        <option value="JPY">JPY</option>
+                        <option value="CHF">CHF</option>
+                        <option value="CAD">CAD</option>
+                        <option value="AUD">AUD</option>
+                        <option value="NZD">NZD</option>
+                    </select>
+                    <span style={{ color: '#94a3b8' }}>/</span>
+                    <select
+                        value={backtestParams.targetCurrency}
+                        onChange={(e) => setBacktestParams({...backtestParams, targetCurrency: e.target.value})}
+                        style={{ flex: 1, padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    >
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                        <option value="GBP">GBP</option>
+                        <option value="JPY">JPY</option>
+                        <option value="CHF">CHF</option>
+                        <option value="CAD">CAD</option>
+                        <option value="AUD">AUD</option>
+                        <option value="NZD">NZD</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Date de début</label>
+                <input
+                    type="date"
+                    value={backtestParams.startDate}
+                    onChange={(e) => setBacktestParams({...backtestParams, startDate: e.target.value})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <div style={{ marginBottom: '20px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Date de fin</label>
+                <input
+                    type="date"
+                    value={backtestParams.endDate}
+                    onChange={(e) => setBacktestParams({...backtestParams, endDate: e.target.value})}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                />
+            </div>
+            
+            <button
+                onClick={() => {
+                    handleRunBacktest(backtestParams);
+                    setShowParamsPanel(false);
+                }}
+                disabled={isLoading}
+                style={{ 
+                    width: '100%', 
+                    padding: '10px', 
+                    background: isLoading ? '#64748b' : '#4c1d95', 
+                    border: 'none', 
+                    borderRadius: '8px', 
+                    color: 'white', 
+                    cursor: isLoading ? 'not-allowed' : 'pointer', 
+                    fontWeight: 'bold' 
+                }}
+            >
+                {isLoading ? '⏳ Exécution...' : '▶ Lancer le backtest'}
+            </button>
+        </div>
+    );
+
+    return (
+        <div style={{ height: '100vh', width: '100vw', display: 'flex', margin: 0, padding: 0 }}>
+            
+            {/* Sidebar à gauche */}
+            <Sidebar 
+                onAddNode={addNode}
+                onDelete={deleteSelectedNode}
+                onClear={clearCanvas}
+                onExport={exportStrategy}
+                onImport={importStrategy}
+                onRunBacktest={() => setShowParamsPanel(true)}
+                isLoading={isLoading}
+                selectedNode={selectedNode}
+            />
+            
+            {/* Contenu principal avec décalage pour la sidebar */}
+            <div style={{ flex: 1, marginLeft: '280px', display: 'flex', flexDirection: 'column' }}>
+                
+                {/* Barre d'outils supérieure simplifiée */}
+                <div style={{
+                    padding: '8px 20px',
+                    backgroundColor: '#1e293b',
+                    color: 'white',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderBottom: '1px solid #334155'
+                }}>
+                    <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#94a3b8' }}>
+                        📊 Canvas de stratégie
+                    </div>
+                    
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                            onClick={() => setShowParamsPanel(true)}
+                            style={{
+                                padding: '6px 12px',
+                                backgroundColor: '#4c1d95',
+                                border: 'none',
+                                borderRadius: '6px',
+                                color: 'white',
+                                cursor: 'pointer',
+                                fontSize: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                            }}
+                        >
+                            ⚙️ Configurer
+                        </button>
+                        
+                        <button
+                            onClick={() => setShowCandles(true)}
+                            disabled={!candleData.length}
+                            style={{
+                                padding: '6px 12px',
+                                backgroundColor: candleData.length ? '#06b6d4' : '#475569',
+                                border: 'none',
+                                borderRadius: '6px',
+                                color: 'white',
+                                cursor: candleData.length ? 'pointer' : 'not-allowed',
+                                fontSize: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                            }}
+                        >
+                            📊 Voir bougies
+                        </button>
+                    </div>
+                </div>
+                
+                {/* Canvas React Flow */}
+                <div ref={reactFlowWrapper} style={{ flex: 1, position: 'relative' }}>
+                    <ReactFlow
+                        nodes={nodes}
+                        edges={edges}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onConnect={onConnect}
+                        onInit={setReactFlowInstance}
+                        onNodeClick={onNodeClick}
+                        onPaneClick={onPaneClick}
+                        nodeTypes={nodeTypes}
+                        fitView
+                        snapToGrid
+                        snapGrid={[15, 15]}
+                        defaultEdgeOptions={{
+                            animated: true,
+                            style: { stroke: '#888', strokeWidth: 2 }
+                        }}
+                    >
+                        <Background color="#cbd5e0" gap={16} size={1} />
+                        <Controls />
+                        <MiniMap 
+                            nodeStrokeWidth={3}
+                            zoomable
+                            pannable
+                            style={{
+                                backgroundColor: '#f8fafc'
+                            }}
+                        />
+                        <Panel position="top-left" style={{ backgroundColor: 'rgba(255,255,255,0.9)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px' }}>
+                            🖱️ Glissez-déposez des blocs | Connectez les entrées/sorties
+                        </Panel>
+                    </ReactFlow>
+                </div>
+            </div>
+            
+            {/* Panneau des paramètres flottant */}
+            {showParamsPanel && <ParametersPanel />}
+            
+            {/* Modal des résultats */}
+            {results && (
+                <BacktestResults 
+                    results={results} 
+                    onClose={() => setResults(null)} 
+                />
+            )}
+            
+            {/* Modal des chandeliers */}
+            {showCandles && (
+                <CandleModal 
+                    isOpen={showCandles} 
+                    onClose={() => setShowCandles(false)} 
+                    candleData={candleData}
+                />
+            )}
+        </div>
+    );
+}
