@@ -18,6 +18,7 @@ import ExitConditionNode from './nodes/ExitConditionNode';
 import BacktestResults from './BacktestResults';
 import CandleModal from './CandleModal';
 import Sidebar from './Sidebar';
+import Toolbar from './Toolbar';
 
 const nodeTypes = {
     indicator: IndicatorNode,
@@ -129,6 +130,7 @@ export default function StrategyEditor() {
     const [showCandles, setShowCandles] = useState(false);
     const [showParamsPanel, setShowParamsPanel] = useState(false);
     const [candleData, setCandleData] = useState([]);
+    const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
     
     // Paramètres du backtest
     const [backtestParams, setBacktestParams] = useState({
@@ -563,7 +565,7 @@ export default function StrategyEditor() {
             {/* Date de début */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📅 Date de début
+                     Date de début
                 </label>
                 <input
                     type="date"
@@ -584,7 +586,7 @@ export default function StrategyEditor() {
             {/* Date de fin */}
             <div style={{ marginBottom: '20px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📅 Date de fin
+                     Date de fin
                 </label>
                 <input
                     type="date"
@@ -639,64 +641,20 @@ export default function StrategyEditor() {
                 onRunBacktest={() => setShowParamsPanel(true)}
                 isLoading={isLoading}
                 selectedNode={selectedNode}
+                onToggleSidebar={setIsSidebarExpanded}
             />
             
             {/* Contenu principal avec décalage pour la sidebar */}
             <div style={{ flex: 1, marginLeft: '280px', display: 'flex', flexDirection: 'column' }}>
                 
-                {/* Barre d'outils supérieure simplifiée */}
-                <div style={{
-                    padding: '8px 20px',
-                    backgroundColor: '#1e293b',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderBottom: '1px solid #334155'
-                }}>
-                    <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#94a3b8' }}>
-                        📊 Canvas de stratégie
-                    </div>
-                    
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                            onClick={() => setShowParamsPanel(true)}
-                            style={{
-                                padding: '6px 12px',
-                                backgroundColor: '#4c1d95',
-                                border: 'none',
-                                borderRadius: '6px',
-                                color: 'white',
-                                cursor: 'pointer',
-                                fontSize: '12px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px'
-                            }}
-                        >
-                            ⚙️ Configurer
-                        </button>
-                        
-                        <button
-                            onClick={() => setShowCandles(true)}
-                            disabled={!candleData.length}
-                            style={{
-                                padding: '6px 12px',
-                                backgroundColor: candleData.length ? '#06b6d4' : '#475569',
-                                border: 'none',
-                                borderRadius: '6px',
-                                color: 'white',
-                                cursor: candleData.length ? 'pointer' : 'not-allowed',
-                                fontSize: '12px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px'
-                            }}
-                        >
-                            📊 Voir bougies
-                        </button>
-                    </div>
-                </div>
+                <Toolbar
+                    onShowCandles={() => setShowCandles(true)}
+                    onConfigurer={() => setShowParamsPanel(true)}
+                    candleData={candleData}
+                    baseCurrency={backtestParams.baseCurrency}
+                    targetCurrency={backtestParams.targetCurrency}
+                    isSidebarExpanded={isSidebarExpanded}
+                />
                 
                 {/* Canvas React Flow */}
                 <div ref={reactFlowWrapper} style={{ flex: 1, position: 'relative' }}>
@@ -729,7 +687,7 @@ export default function StrategyEditor() {
                             }}
                         />
                         <Panel position="top-left" style={{ backgroundColor: 'rgba(255,255,255,0.9)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px' }}>
-                            🖱️ Glissez-déposez des blocs | Connectez les entrées/sorties
+                             Glissez-déposez des blocs | Connectez les entrées/sorties
                         </Panel>
                     </ReactFlow>
                 </div>
@@ -740,18 +698,23 @@ export default function StrategyEditor() {
             
             {/* Modal des résultats */}
             {results && (
-                <BacktestResults 
-                    results={results} 
-                    onClose={() => setResults(null)} 
-                />
-            )}
+                     <BacktestResults 
+                            results={results} 
+                            onClose={() => setResults(null)}
+                            startDate={backtestParams.startDate}   // ✅ AJOUTER
+                            endDate={backtestParams.endDate}       // ✅ AJOUTER
+                    />
+                    )}
             
             {/* Modal des chandeliers */}
             {showCandles && (
                 <CandleModal 
-                    isOpen={showCandles} 
-                    onClose={() => setShowCandles(false)} 
-                    candleData={candleData}
+                            isOpen={showCandles} 
+                            onClose={() => setShowCandles(false)} 
+                            candleData={candleData}
+                            baseCurrency={backtestParams.baseCurrency}
+                            targetCurrency={backtestParams.targetCurrency}
+                            strategyNodes={nodes}
                 />
             )}
         </div>

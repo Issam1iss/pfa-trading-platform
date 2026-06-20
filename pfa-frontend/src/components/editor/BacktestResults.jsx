@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import CandleModal from './CandleModal';
 
-export default function BacktestResults({ results, onClose }) {
+export default function BacktestResults({ results, onClose, startDate, endDate }) {
     const [chartData, setChartData] = useState([]);
     const [isChartOpen, setIsChartOpen] = useState(false);
     
@@ -192,7 +192,7 @@ export default function BacktestResults({ results, onClose }) {
                         </h3>
                         <p style={{ margin: '5px 0 0 0', fontSize: '12px', color: '#64748b' }}>
                             {results.baseCurrency || 'EUR'}/{results.targetCurrency || 'USD'} • 
-                            {results.startDate || '2024-01-01'} → {results.endDate || '2024-12-31'}
+                            {startDate || '2024-01-01'} → {endDate || '2024-12-31'}
                         </p>
                     </div>
                     <button
