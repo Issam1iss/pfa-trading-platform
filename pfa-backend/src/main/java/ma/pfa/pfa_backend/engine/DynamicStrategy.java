@@ -12,8 +12,22 @@ public class DynamicStrategy implements Strategy {
     private String actionType;
     private boolean hasBuyAction = false;
     private boolean hasSellAction = false;
-    private double stopLoss = 0.02;
-    private double takeProfit = 0.04;
+    
+    // Paramètres de sortie (Stop Loss, Take Profit, Trailing Stop)
+    private double stopLoss = 0.02;      // 2% par défaut
+    private double takeProfit = 0.04;    // 4% par défaut
+    private double trailingStop = 0.01;   // 1% par défaut
+    private String exitType = "both";     // stop_loss, take_profit, both, trailing_stop
+    private double highestPrice = 0;      // Pour le trailing stop
+    private double lowestPrice = 0;       // Pour le trailing stop (short)
+    
+    // Paramètres des indicateurs
+    private Map<String, Map<String, Object>> indicatorParams = new HashMap<>();
+    
+    // Variables pour les croisements
+    private double previousLeftValue = 0;
+    private double previousRightValue = 0;
+    private boolean firstCalculation = true;
     
     public DynamicStrategy(List<String> executionOrder, Map<String, Map<String, Object>> nodeMap) {
         this.executionOrder = executionOrder;
@@ -47,9 +61,40 @@ public class DynamicStrategy implements Strategy {
                     System.out.println("Action SELL trouvée");
                 }
             }
+            
+            if ("exit".equals(type)) {
+                exitType = (String) data.getOrDefault("exitType", "both");
+                if (data.containsKey("stopLossPct")) {
+                    stopLoss = ((Number) data.get("stopLossPct")).doubleValue() / 100.0;
+                }
+                if (data.containsKey("takeProfitPct")) {
+                    takeProfit = ((Number) data.get("takeProfitPct")).doubleValue() / 100.0;
+                }
+                if (data.containsKey("trailingDistance")) {
+                    trailingStop = ((Number) data.get("trailingDistance")).doubleValue() / 100.0;
+                }
+                System.out.println("Condition de sortie: " + exitType);
+                System.out.println("  Stop Loss: " + (stopLoss * 100) + "%");
+                System.out.println("  Take Profit: " + (takeProfit * 100) + "%");
+                System.out.println("  Trailing Stop: " + (trailingStop * 100) + "%");
+            }
+            
+            if ("indicator".equals(type)) {
+                // Stocker les paramètres des indicateurs
+                Map<String, Object> params = new HashMap<>();
+                params.put("type", data.get("type"));
+                params.put("period", data.getOrDefault("period", 14));
+                params.put("source", data.getOrDefault("source", "close"));
+                params.put("smaType", data.getOrDefault("smaType", "simple"));
+                if (data.containsKey("rsiLevels")) {
+                    params.put("rsiLevels", data.get("rsiLevels"));
+                }
+                indicatorParams.put(nodeId, params);
+                System.out.println("Indicateur trouvé: " + data.get("type") + " (période: " + params.get("period") + ")");
+            }
         }
         
-        // Trouver les indicateurs (les deux premiers)
+        // Trouver les indicateurs pour la condition
         List<String> indicatorIds = new ArrayList<>();
         for (String nodeId : executionOrder) {
             Map<String, Object> node = nodeMap.get(nodeId);
@@ -80,8 +125,8 @@ public class DynamicStrategy implements Strategy {
             }
         }
         
-        // Vérifier les conditions
-        boolean conditionMet = checkCondition();
+        // Vérifier les conditions (avec gestion des croisements)
+        boolean conditionMet = checkConditionWithCross(candles, currentIndex);
         
         // Générer le signal
         if (conditionMet && hasBuyAction) {
@@ -97,23 +142,128 @@ public class DynamicStrategy implements Strategy {
     }
     
     private void computeIndicator(String nodeId, Map<String, Object> node, List<Candle> candles, int currentIndex) {
-        Map<String, Object> data = (Map<String, Object>) node.get("data");
-        String indicatorType = (String) data.get("type");
-        int period = data.containsKey("period") ? ((Number) data.get("period")).intValue() : 14;
+        Map<String, Object> params = indicatorParams.get(nodeId);
+        if (params == null) return;
+        
+        String indicatorType = (String) params.get("type");
+        int period = ((Number) params.get("period")).intValue();
+        String source = (String) params.getOrDefault("source", "close");
         
         double value = 0;
         switch (indicatorType) {
             case "SMA":
-                value = Indicator.sma(candles, period, currentIndex);
+                value = calculateSMA(candles, period, currentIndex, source);
                 break;
             case "EMA":
-                value = Indicator.ema(candles, period, currentIndex);
+                value = calculateEMA(candles, period, currentIndex, source);
                 break;
             case "RSI":
                 value = Indicator.rsi(candles, period, currentIndex);
                 break;
+            case "MACD":
+                value = calculateMACD(candles, currentIndex);
+                break;
+            case "BB":
+                value = calculateBollingerBands(candles, period, currentIndex);
+                break;
+            default:
+                value = Indicator.sma(candles, period, currentIndex);
         }
         indicatorValues.put(nodeId, value);
+    }
+    
+    private double calculateSMA(List<Candle> candles, int period, int currentIndex, String source) {
+        if (currentIndex < period - 1) return 0;
+        
+        double sum = 0;
+        for (int i = currentIndex - period + 1; i <= currentIndex; i++) {
+            sum += getPriceBySource(candles.get(i), source);
+        }
+        return sum / period;
+    }
+    
+    private double calculateEMA(List<Candle> candles, int period, int currentIndex, String source) {
+        if (currentIndex < 0) return 0;
+        
+        double multiplier = 2.0 / (period + 1);
+        double currentPrice = getPriceBySource(candles.get(currentIndex), source);
+        
+        if (currentIndex == 0) return currentPrice;
+        
+        double previousEMA = calculateEMA(candles, period, currentIndex - 1, source);
+        return (currentPrice - previousEMA) * multiplier + previousEMA;
+    }
+    
+    private double calculateMACD(List<Candle> candles, int currentIndex) {
+        double ema12 = calculateEMA(candles, 12, currentIndex, "close");
+        double ema26 = calculateEMA(candles, 26, currentIndex, "close");
+        return ema12 - ema26;
+    }
+    
+    private double calculateBollingerBands(List<Candle> candles, int period, int currentIndex) {
+        // Retourne la bande du milieu (SMA)
+        return calculateSMA(candles, period, currentIndex, "close");
+    }
+    
+    private double getPriceBySource(Candle candle, String source) {
+        switch (source) {
+            case "open": return candle.getOpen();
+            case "high": return candle.getHigh();
+            case "low": return candle.getLow();
+            case "hl2": return (candle.getHigh() + candle.getLow()) / 2;
+            case "hlc3": return (candle.getHigh() + candle.getLow() + candle.getClose()) / 3;
+            default: return candle.getClose();
+        }
+    }
+    
+    private boolean checkConditionWithCross(List<Candle> candles, int currentIndex) {
+        if (leftIndicatorId == null || rightIndicatorId == null) {
+            return false;
+        }
+        
+        Double currentLeft = indicatorValues.get(leftIndicatorId);
+        Double currentRight = indicatorValues.get(rightIndicatorId);
+        
+        if (currentLeft == null || currentRight == null) {
+            return false;
+        }
+        
+        // Gestion des croisements
+        if ("cross_over".equals(conditionOperator)) {
+            if (!firstCalculation && previousLeftValue <= previousRightValue && currentLeft > currentRight) {
+                firstCalculation = false;
+                previousLeftValue = currentLeft;
+                previousRightValue = currentRight;
+                return true;
+            }
+            previousLeftValue = currentLeft;
+            previousRightValue = currentRight;
+            firstCalculation = false;
+            return false;
+        }
+        
+        if ("cross_under".equals(conditionOperator)) {
+            if (!firstCalculation && previousLeftValue >= previousRightValue && currentLeft < currentRight) {
+                firstCalculation = false;
+                previousLeftValue = currentLeft;
+                previousRightValue = currentRight;
+                return true;
+            }
+            previousLeftValue = currentLeft;
+            previousRightValue = currentRight;
+            firstCalculation = false;
+            return false;
+        }
+        
+        // Opérateurs standards
+        switch (conditionOperator) {
+            case ">": return currentLeft > currentRight;
+            case "<": return currentLeft < currentRight;
+            case ">=": return currentLeft >= currentRight;
+            case "<=": return currentLeft <= currentRight;
+            case "==": return Math.abs(currentLeft - currentRight) < 0.0001;
+            default: return false;
+        }
     }
     
     private boolean checkCondition() {
@@ -128,20 +278,67 @@ public class DynamicStrategy implements Strategy {
             return false;
         }
         
-        // Appliquer l'opérateur de condition
         switch (conditionOperator) {
-            case ">":
-                return leftValue > rightValue;
-            case "<":
-                return leftValue < rightValue;
-            case "cross_over":
-                // Pour simplifier, on retourne vrai quand left > right
-                return leftValue > rightValue;
-            case "cross_under":
-                return leftValue < rightValue;
-            default:
-                return false;
+            case ">": return leftValue > rightValue;
+            case "<": return leftValue < rightValue;
+            case ">=": return leftValue >= rightValue;
+            case "<=": return leftValue <= rightValue;
+            case "cross_over": return leftValue > rightValue;
+            case "cross_under": return leftValue < rightValue;
+            default: return false;
         }
+    }
+    
+    // Méthode pour vérifier si une position doit être fermée (à utiliser dans BacktestEngine)
+    public boolean shouldClosePosition(Position position, double currentPrice, String timestamp) {
+        if (position == null) return false;
+        
+        double entryPrice = position.getEntryPrice();
+        double pnlPercent = position.getType().equals("LONG") 
+            ? (currentPrice - entryPrice) / entryPrice 
+            : (entryPrice - currentPrice) / entryPrice;
+        
+        // Trailing Stop
+        if ("trailing_stop".equals(exitType)) {
+            if (position.getType().equals("LONG")) {
+                if (currentPrice > highestPrice) {
+                    highestPrice = currentPrice;
+                }
+                double trailingStopPrice = highestPrice * (1 - trailingStop);
+                if (currentPrice <= trailingStopPrice) {
+                    System.out.println("[" + timestamp + "] TRAILING STOP déclenché");
+                    return true;
+                }
+            } else {
+                if (currentPrice < lowestPrice || lowestPrice == 0) {
+                    lowestPrice = currentPrice;
+                }
+                double trailingStopPrice = lowestPrice * (1 + trailingStop);
+                if (currentPrice >= trailingStopPrice) {
+                    System.out.println("[" + timestamp + "] TRAILING STOP déclenché");
+                    return true;
+                }
+            }
+        }
+        
+        // Stop Loss
+        if (("stop_loss".equals(exitType) || "both".equals(exitType)) && pnlPercent <= -stopLoss) {
+            System.out.println("[" + timestamp + "] STOP LOSS déclenché (PnL: " + String.format("%.2f%%", pnlPercent * 100) + ")");
+            return true;
+        }
+        
+        // Take Profit
+        if (("take_profit".equals(exitType) || "both".equals(exitType)) && pnlPercent >= takeProfit) {
+            System.out.println("[" + timestamp + "] TAKE PROFIT déclenché (PnL: " + String.format("%.2f%%", pnlPercent * 100) + ")");
+            return true;
+        }
+        
+        return false;
+    }
+    
+    public void resetTrailingStop() {
+        highestPrice = 0;
+        lowestPrice = 0;
     }
     
     @Override
@@ -149,4 +346,10 @@ public class DynamicStrategy implements Strategy {
     
     @Override
     public double getTakeProfit() { return takeProfit; }
+    
+    public String getExitType() { return exitType; }
+    public double getTrailingStop() { return trailingStop; }
+    
+    // Getter pour les paramètres des indicateurs (utile pour l'affichage)
+    public Map<String, Map<String, Object>> getIndicatorParams() { return indicatorParams; }
 }

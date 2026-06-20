@@ -362,7 +362,7 @@ export default function StrategyEditor() {
         }
     };
 
-    // Panneau de paramètres flottant
+    // Panneau de paramètres flottant - TOUS LES CHAMPS EN TEXT
     const ParametersPanel = () => (
         <div style={{
             position: 'fixed',
@@ -372,7 +372,7 @@ export default function StrategyEditor() {
             borderRadius: '12px',
             padding: '20px',
             border: '1px solid #334155',
-            width: '300px',
+            width: '320px',
             zIndex: 200,
             boxShadow: '0 10px 25px rgba(0,0,0,0.3)'
         }}>
@@ -386,103 +386,223 @@ export default function StrategyEditor() {
                 </button>
             </div>
             
+            {/* Capital initial - TEXT */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Capital initial (€)</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    💰 Capital initial (€)
+                </label>
                 <input
-                    type="number"
+                    type="text"
                     value={backtestParams.initialCapital}
-                    onChange={(e) => setBacktestParams({...backtestParams, initialCapital: parseFloat(e.target.value)})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                            setBacktestParams({...backtestParams, initialCapital: val === '' ? 0 : parseFloat(val)});
+                        }
+                    }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
+                    placeholder="10000"
                 />
             </div>
             
+            {/* Commission - TEXT */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Commission (€)</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    💸 Commission (€)
+                </label>
                 <input
-                    type="number"
-                    step="0.1"
+                    type="text"
                     value={backtestParams.commission}
-                    onChange={(e) => setBacktestParams({...backtestParams, commission: parseFloat(e.target.value)})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                            setBacktestParams({...backtestParams, commission: val === '' ? 0 : parseFloat(val)});
+                        }
+                    }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
+                    placeholder="1"
                 />
             </div>
             
+            {/* Slippage - TEXT */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Slippage (%)</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    📉 Slippage (%)
+                </label>
                 <input
-                    type="number"
-                    step="0.0001"
+                    type="text"
                     value={backtestParams.slippage}
-                    onChange={(e) => setBacktestParams({...backtestParams, slippage: parseFloat(e.target.value)})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                            setBacktestParams({...backtestParams, slippage: val === '' ? 0 : parseFloat(val)});
+                        }
+                    }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
+                    placeholder="0.0001"
                 />
             </div>
             
+            {/* Taille position - TEXT */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Taille position (€)</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    📊 Taille position (€)
+                </label>
                 <input
-                    type="number"
+                    type="text"
                     value={backtestParams.positionSize}
-                    onChange={(e) => setBacktestParams({...backtestParams, positionSize: parseFloat(e.target.value)})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                            setBacktestParams({...backtestParams, positionSize: val === '' ? 0 : parseFloat(val)});
+                        }
+                    }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
+                    placeholder="10000"
                 />
             </div>
             
+            {/* Paire de devises */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Paire de devises</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    📊 Paire de devises
+                </label>
+                <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: '1fr auto 1fr', 
+                    gap: '8px',
+                    alignItems: 'center'
+                }}>
                     <select
                         value={backtestParams.baseCurrency}
                         onChange={(e) => setBacktestParams({...backtestParams, baseCurrency: e.target.value})}
-                        style={{ flex: 1, padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                        style={{ 
+                            padding: '10px', 
+                            borderRadius: '6px', 
+                            background: '#1e293b', 
+                            border: '1px solid #4c1d95',
+                            color: 'white',
+                            fontSize: '13px'
+                        }}
                     >
-                        <option value="EUR">EUR</option>
-                        <option value="USD">USD</option>
-                        <option value="GBP">GBP</option>
-                        <option value="JPY">JPY</option>
-                        <option value="CHF">CHF</option>
-                        <option value="CAD">CAD</option>
-                        <option value="AUD">AUD</option>
-                        <option value="NZD">NZD</option>
+                        <option value="EUR">🇪🇺 EUR</option>
+                        <option value="USD">🇺🇸 USD</option>
+                        <option value="GBP">🇬🇧 GBP</option>
+                        <option value="JPY">🇯🇵 JPY</option>
+                        <option value="CHF">🇨🇭 CHF</option>
+                        <option value="CAD">🇨🇦 CAD</option>
+                        <option value="AUD">🇦🇺 AUD</option>
+                        <option value="NZD">🇳🇿 NZD</option>
+                        <option value="MAD">🇲🇦 MAD</option>
                     </select>
-                    <span style={{ color: '#94a3b8' }}>/</span>
+                    
+                    <div style={{ textAlign: 'center', fontSize: '18px', fontWeight: 'bold', color: '#4c1d95' }}>
+                        /
+                    </div>
+                    
                     <select
                         value={backtestParams.targetCurrency}
                         onChange={(e) => setBacktestParams({...backtestParams, targetCurrency: e.target.value})}
-                        style={{ flex: 1, padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                        style={{ 
+                            padding: '10px', 
+                            borderRadius: '6px', 
+                            background: '#1e293b', 
+                            border: '1px solid #4c1d95',
+                            color: 'white',
+                            fontSize: '13px'
+                        }}
                     >
-                        <option value="USD">USD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="GBP">GBP</option>
-                        <option value="JPY">JPY</option>
-                        <option value="CHF">CHF</option>
-                        <option value="CAD">CAD</option>
-                        <option value="AUD">AUD</option>
-                        <option value="NZD">NZD</option>
+                        <option value="USD">🇺🇸 USD</option>
+                        <option value="EUR">🇪🇺 EUR</option>
+                        <option value="GBP">🇬🇧 GBP</option>
+                        <option value="JPY">🇯🇵 JPY</option>
+                        <option value="CHF">🇨🇭 CHF</option>
+                        <option value="CAD">🇨🇦 CAD</option>
+                        <option value="AUD">🇦🇺 AUD</option>
+                        <option value="NZD">🇳🇿 NZD</option>
+                        <option value="MAD">🇲🇦 MAD</option>
                     </select>
+                </div>
+                <div style={{ fontSize: '10px', color: '#64748b', marginTop: '5px', textAlign: 'center' }}>
+                    1 {backtestParams.baseCurrency} = ? {backtestParams.targetCurrency}
                 </div>
             </div>
             
+            {/* Date de début */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Date de début</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    📅 Date de début
+                </label>
                 <input
                     type="date"
                     value={backtestParams.startDate}
                     onChange={(e) => setBacktestParams({...backtestParams, startDate: e.target.value})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
                 />
             </div>
             
+            {/* Date de fin */}
             <div style={{ marginBottom: '20px' }}>
-                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Date de fin</label>
+                <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    📅 Date de fin
+                </label>
                 <input
                     type="date"
                     value={backtestParams.endDate}
                     onChange={(e) => setBacktestParams({...backtestParams, endDate: e.target.value})}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', background: '#0f172a', border: '1px solid #334155', color: 'white' }}
+                    style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        borderRadius: '8px', 
+                        background: '#0f172a', 
+                        border: '1px solid #4c1d95',
+                        color: 'white',
+                        fontSize: '14px'
+                    }}
                 />
             </div>
             
+            {/* Bouton lancer */}
             <button
                 onClick={() => {
                     handleRunBacktest(backtestParams);
@@ -491,13 +611,14 @@ export default function StrategyEditor() {
                 disabled={isLoading}
                 style={{ 
                     width: '100%', 
-                    padding: '10px', 
+                    padding: '12px', 
                     background: isLoading ? '#64748b' : '#4c1d95', 
                     border: 'none', 
                     borderRadius: '8px', 
                     color: 'white', 
                     cursor: isLoading ? 'not-allowed' : 'pointer', 
-                    fontWeight: 'bold' 
+                    fontWeight: 'bold',
+                    fontSize: '14px'
                 }}
             >
                 {isLoading ? '⏳ Exécution...' : '▶ Lancer le backtest'}

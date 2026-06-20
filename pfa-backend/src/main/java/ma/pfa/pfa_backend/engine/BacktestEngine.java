@@ -1,32 +1,35 @@
 package ma.pfa.pfa_backend.engine;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 public class BacktestEngine {
+    private List<Candle> candles;
+    private Strategy strategy;
     private double initialCapital;
     private double currentCapital;
     private double commission;
     private double slippage;
-    private List<Candle> candles;
+    private double positionSize;
+    private Position currentPosition;
     private List<Trade> trades;
     private List<Double> equityCurve;
     private List<Double> drawdownCurve;
-    private Position currentPosition;
-    private Strategy strategy;
-    private double positionSize;
     private List<String> logs;
+    private double maxDrawdown;
+    private String baseCurrency;
+    private String targetCurrency;
 
     public BacktestEngine(double initialCapital, double commission, double slippage, double positionSize) {
         this.initialCapital = initialCapital;
         this.currentCapital = initialCapital;
         this.commission = commission;
         this.slippage = slippage;
+        this.positionSize = positionSize;
         this.trades = new ArrayList<>();
         this.equityCurve = new ArrayList<>();
         this.drawdownCurve = new ArrayList<>();
-        this.positionSize = positionSize;
         this.logs = new ArrayList<>();
+        this.maxDrawdown = 0;
     }
 
     public void loadData(List<Candle> candles) {
@@ -41,7 +44,6 @@ public class BacktestEngine {
         if (candles == null || candles.isEmpty()) {
             throw new IllegalStateException("Data must be loaded before running backtest");
         }
-        
         if (strategy == null) {
             throw new IllegalStateException("Strategy must be set before running backtest");
         }
@@ -50,81 +52,113 @@ public class BacktestEngine {
         System.out.println("Nombre de bougies: " + candles.size());
         System.out.println("Capital initial: " + initialCapital);
         System.out.println("Taille des positions: " + positionSize);
+        System.out.println("Commission: " + commission);
+        System.out.println("Slippage: " + slippage);
+        System.out.println();
 
+        // Parcourir les bougies
         for (int i = 0; i < candles.size(); i++) {
             Candle candle = candles.get(i);
             double open = candle.getOpen();
             double high = candle.getHigh();
             double low = candle.getLow();
             double close = candle.getClose();
-            
-            // Gestion des positions ouvertes
+
+            // Vérifier si la position doit être fermée
+            boolean closed = false;
+            double exitPrice = close;
+            String exitReason = "";
+
             if (currentPosition != null) {
-                boolean closed = false;
-                double exitPrice = close;
-                String reason = "";
-                
-                // Vérifier Stop Loss et Take Profit
-                if (currentPosition.getType().equals("LONG")) {
-                    if (low <= currentPosition.getStopLoss()) {
+                // Vérifier les conditions de sortie
+                if (strategy instanceof DynamicStrategy) {
+                    DynamicStrategy dynStrategy = (DynamicStrategy) strategy;
+                    if (dynStrategy.shouldClosePosition(currentPosition, close, candle.getTimestamp())) {
                         closed = true;
-                        exitPrice = currentPosition.getStopLoss();
-                        reason = "STOP LOSS";
-                    } else if (high >= currentPosition.getTakeProfit()) {
-                        closed = true;
-                        exitPrice = currentPosition.getTakeProfit();
-                        reason = "TAKE PROFIT";
-                    }
-                } else {
-                    if (high >= currentPosition.getStopLoss()) {
-                        closed = true;
-                        exitPrice = currentPosition.getStopLoss();
-                        reason = "STOP LOSS";
-                    } else if (low <= currentPosition.getTakeProfit()) {
-                        closed = true;
-                        exitPrice = currentPosition.getTakeProfit();
-                        reason = "TAKE PROFIT";
+                        exitPrice = close;
+                        exitReason = "CONDITION DE SORTIE";
+                        dynStrategy.resetTrailingStop();
                     }
                 }
-                
-                // Vérifier les signaux de fermeture
-                Signal signal = strategy.generateSignal(candles, i);
-                if (!closed && signal == Signal.SELL && currentPosition.getType().equals("LONG")) {
-                    closed = true;
-                    exitPrice = close;
-                    reason = "SELL SIGNAL";
-                } else if (!closed && signal == Signal.BUY && currentPosition.getType().equals("SHORT")) {
-                    closed = true;
-                    exitPrice = close;
-                    reason = "BUY SIGNAL";
+
+                // Stop Loss
+                if (!closed) {
+                    if (currentPosition.getType().equals("LONG")) {
+                        if (low <= currentPosition.getStopLoss()) {
+                            closed = true;
+                            exitPrice = currentPosition.getStopLoss();
+                            exitReason = "STOP LOSS";
+                        } else if (high >= currentPosition.getTakeProfit()) {
+                            closed = true;
+                            exitPrice = currentPosition.getTakeProfit();
+                            exitReason = "TAKE PROFIT";
+                        }
+                    } else {
+                        if (high >= currentPosition.getStopLoss()) {
+                            closed = true;
+                            exitPrice = currentPosition.getStopLoss();
+                            exitReason = "STOP LOSS";
+                        } else if (low <= currentPosition.getTakeProfit()) {
+                            closed = true;
+                            exitPrice = currentPosition.getTakeProfit();
+                            exitReason = "TAKE PROFIT";
+                        }
+                    }
                 }
-                
+
+                // Signaux de sortie
+                if (!closed) {
+                    Signal signal = strategy.generateSignal(candles, i);
+                    if (signal == Signal.SELL && currentPosition.getType().equals("LONG")) {
+                        closed = true;
+                        exitPrice = close;
+                        exitReason = "SELL SIGNAL";
+                    } else if (signal == Signal.BUY && currentPosition.getType().equals("SHORT")) {
+                        closed = true;
+                        exitPrice = close;
+                        exitReason = "BUY SIGNAL";
+                    }
+                }
+
                 if (closed) {
-                    closePosition(exitPrice, candle, reason);
+                    closePosition(exitPrice, candle, exitReason);
                 }
             }
-            
-            // Générer des signaux d'entrée si pas de position
+
+            // Signaux d'entrée
             if (currentPosition == null) {
                 Signal signal = strategy.generateSignal(candles, i);
+
                 if (signal == Signal.BUY) {
                     double entryPrice = open;
                     double stopLoss = entryPrice * (1 - strategy.getStopLoss());
                     double takeProfit = entryPrice * (1 + strategy.getTakeProfit());
-                    currentPosition = new Position(entryPrice, positionSize, candle.getTimestamp(), stopLoss, takeProfit, "LONG");
-                    logs.add("[" + candle.getTimestamp() + "] BUY at " + String.format("%.5f", entryPrice) + 
-                             " | SL: " + String.format("%.5f", stopLoss) + " | TP: " + String.format("%.5f", takeProfit));
+                    currentPosition = new Position(
+                        entryPrice,
+                        candle.getTimestamp(),
+                        "LONG",
+                        stopLoss,
+                        takeProfit,
+                        positionSize
+                    );
+                    logs.add("[" + candle.getTimestamp() + "] BUY at " + String.format("%.5f", entryPrice));
                 } else if (signal == Signal.SELL) {
                     double entryPrice = open;
                     double stopLoss = entryPrice * (1 + strategy.getStopLoss());
                     double takeProfit = entryPrice * (1 - strategy.getTakeProfit());
-                    currentPosition = new Position(entryPrice, positionSize, candle.getTimestamp(), stopLoss, takeProfit, "SHORT");
-                    logs.add("[" + candle.getTimestamp() + "] SELL at " + String.format("%.5f", entryPrice) +
-                             " | SL: " + String.format("%.5f", stopLoss) + " | TP: " + String.format("%.5f", takeProfit));
+                    currentPosition = new Position(
+                        entryPrice,
+                        candle.getTimestamp(),
+                        "SHORT",
+                        stopLoss,
+                        takeProfit,
+                        positionSize
+                    );
+                    logs.add("[" + candle.getTimestamp() + "] SELL at " + String.format("%.5f", entryPrice));
                 }
             }
-            
-            // Calculer l'equity curve (capital + valeur non réalisée des positions)
+
+            // ✅ CALCUL DE L'ÉQUITÉ (CAPITAL VIRTUEL) À CHAQUE BOUGIE
             double equity = currentCapital;
             if (currentPosition != null) {
                 double unrealizedPnL = currentPosition.getUnrealizedPnL(close);
@@ -132,120 +166,162 @@ public class BacktestEngine {
             }
             equityCurve.add(equity);
         }
-        
-        // Fermer toute position restante à la fin
+
+        // Fermer la position à la fin
         if (currentPosition != null) {
             double lastPrice = candles.get(candles.size() - 1).getClose();
             Candle lastCandle = candles.get(candles.size() - 1);
             closePosition(lastPrice, lastCandle, "END OF DATA");
         }
-        
-        // Calculer les drawdowns après coup (plus précis)
+
+        // ✅ FORCER LE CALCUL DES DRAWDOWNS
         calculateDrawdowns();
+        
+        // ✅ SI DRAWDOWN VIDE, CRÉER UNE LISTE DE ZÉROS
+        if (drawdownCurve == null || drawdownCurve.isEmpty()) {
+            drawdownCurve = new ArrayList<>();
+            for (int i = 0; i < equityCurve.size(); i++) {
+                drawdownCurve.add(0.0);
+            }
+        }
         
         printSummary();
     }
-    
+
     private void closePosition(double price, Candle candle, String reason) {
+        if (currentPosition == null) return;
+
+        // Calcul du PnL brut
         double grossPnL;
         if (currentPosition.getType().equals("LONG")) {
             grossPnL = (price - currentPosition.getEntryPrice()) * positionSize;
         } else {
             grossPnL = (currentPosition.getEntryPrice() - price) * positionSize;
         }
-        
-        // Calcul des frais (commission + slippage)
+
+        // Frais
         double entrySlippage = currentPosition.getEntryPrice() * slippage * positionSize;
         double exitSlippage = price * slippage * positionSize;
-        double fees = commission + entrySlippage + exitSlippage;
-        double netPnL = grossPnL - fees;
-        
-        String exitTimestamp = candle.getTimestamp();
-        String entryTimestamp = currentPosition.getEntryTimestamp();
-        
-        logs.add("[" + exitTimestamp + "] " + reason + " - Exit: " + String.format("%.5f", price) + 
-                 " | PnL: " + String.format("%.2f", netPnL) + " (" + String.format("%.2f", netPnL/positionSize*100) + "%)");
-        
+        double totalFees = commission + entrySlippage + exitSlippage;
+
+        // PnL Net
+        double netPnL = grossPnL - totalFees;
+        double returnPercentage = (netPnL / (currentPosition.getEntryPrice() * positionSize)) * 100;
+
         Trade trade = new Trade(
-            currentPosition.getEntryPrice(), 
-            price, 
-            entryTimestamp, 
-            exitTimestamp, 
-            positionSize, 
-            netPnL
+            currentPosition.getEntryPrice(),
+            price,
+            currentPosition.getEntryTimestamp(),
+            candle.getTimestamp(),
+            positionSize,
+            netPnL,
+            returnPercentage,
+            currentPosition.getType(),
+            reason
         );
+
         trades.add(trade);
         currentCapital += netPnL;
+
+        logs.add("[" + candle.getTimestamp() + "] " + reason +
+            " - Exit: " + String.format("%.5f", price) +
+            " | PnL Brut: " + String.format("%.2f", grossPnL) +
+            " | Frais: " + String.format("%.2f", totalFees) +
+            " | PnL Net: " + String.format("%.2f", netPnL) +
+            " (" + String.format("%.2f", returnPercentage) + "%)");
+
+        System.out.println("[" + candle.getTimestamp() + "] " + reason +
+            " - Exit: " + String.format("%.5f", price) +
+            " | PnL Brut: " + String.format("%.2f", grossPnL) +
+            " | Frais: " + String.format("%.2f", totalFees) +
+            " | PnL Net: " + String.format("%.2f", netPnL) +
+            " (" + String.format("%.2f", returnPercentage) + "%)");
+
         currentPosition = null;
     }
-    
+
     private void calculateDrawdowns() {
-        drawdownCurve.clear();
-        if (equityCurve.isEmpty()) return;
-        
+        if (equityCurve == null || equityCurve.isEmpty()) {
+            drawdownCurve = new ArrayList<>();
+            return;
+        }
+
+        drawdownCurve = new ArrayList<>();
         double peak = equityCurve.get(0);
+
         for (double equity : equityCurve) {
             if (equity > peak) {
                 peak = equity;
             }
             double drawdown = (peak - equity) / peak * 100;
             drawdownCurve.add(Math.max(0, drawdown));
+            if (drawdown > maxDrawdown) {
+                maxDrawdown = drawdown;
+            }
         }
+
+        System.out.println("📉 Drawdown calculé: " + drawdownCurve.size() + " valeurs");
+        System.out.println("📉 Max Drawdown: " + maxDrawdown + "%");
     }
-    
+
     private void printSummary() {
         System.out.println("\n=== RÉSUMÉ DU BACKTEST ===");
         System.out.println("Trades exécutés: " + trades.size());
         System.out.println("Capital final: " + String.format("%.2f", currentCapital));
-        System.out.println("Rendement total: " + String.format("%.2f%%", getTotalReturn() * 100));
-        System.out.println("Drawdown max: " + String.format("%.2f%%", getMaxDrawdown() * 100));
-        System.out.println("Win rate: " + String.format("%.2f%%", getWinRate() * 100));
-        
-        double pf = getProfitFactor();
-        if (Double.isInfinite(pf)) {
-            System.out.println("Profit factor: ∞");
-        } else {
-            System.out.println("Profit factor: " + String.format("%.2f", pf));
-        }
-        
+        System.out.println("Rendement total: " + String.format("%.2f", getTotalReturn() * 100) + "%");
+        System.out.println("Drawdown max: " + String.format("%.2f", getMaxDrawdown() * 100) + "%");
+        System.out.println("Win rate: " + String.format("%.2f", getWinRate() * 100) + "%");
+        System.out.println("Profit factor: " + (getProfitFactor() == Double.POSITIVE_INFINITY ? "∞" : String.format("%.2f", getProfitFactor())));
         System.out.println("\n=== LOGS DÉTAILLÉS ===");
         for (String log : logs) {
             System.out.println(log);
         }
     }
 
-    // Getters
-    public List<Trade> getTrades() { return trades; }
-    public List<Double> getEquityCurve() { return equityCurve; }
-    public List<Double> getDrawdownCurve() { return drawdownCurve; }
-    public List<String> getLogs() { return logs; }
-
     public double getTotalReturn() {
         return (currentCapital - initialCapital) / initialCapital;
     }
 
     public double getMaxDrawdown() {
-        if (drawdownCurve.isEmpty()) return 0;
-        double maxDD = 0;
-        for (double dd : drawdownCurve) {
-            if (dd > maxDD) maxDD = dd;
-        }
-        return maxDD / 100; // Retourne en décimal (0.63% -> 0.0063)
+        return maxDrawdown / 100;
     }
 
     public double getWinRate() {
         if (trades.isEmpty()) return 0;
-        long wins = trades.stream().filter(t -> t.getPnL() > 0).count();
+        long wins = trades.stream().filter(t -> t.getPnL() > 0.001).count();
         return (double) wins / trades.size();
     }
 
     public double getProfitFactor() {
-        double grossProfit = trades.stream().filter(t -> t.getPnL() > 0).mapToDouble(Trade::getPnL).sum();
-        double grossLoss = Math.abs(trades.stream().filter(t -> t.getPnL() < 0).mapToDouble(Trade::getPnL).sum());
-        if (grossLoss == 0) return grossProfit > 0 ? Double.POSITIVE_INFINITY : 0;
+        if (trades.isEmpty()) return 0;
+        double grossProfit = trades.stream()
+            .filter(t -> t.getPnL() > 0.001)
+            .mapToDouble(Trade::getPnL)
+            .sum();
+        double grossLoss = Math.abs(trades.stream()
+            .filter(t -> t.getPnL() < -0.001)
+            .mapToDouble(Trade::getPnL)
+            .sum());
+        if (grossLoss == 0) {
+            return grossProfit > 0 ? Double.POSITIVE_INFINITY : 0;
+        }
         return grossProfit / grossLoss;
     }
 
     public double getCurrentCapital() { return currentCapital; }
-    public double getInitialCapital() { return initialCapital; }
+    public List<Trade> getTrades() { return trades; }
+    public List<Double> getEquityCurve() { 
+        if (equityCurve == null) return new ArrayList<>();
+        return equityCurve; 
+    }
+    public List<Double> getDrawdownCurve() { 
+        if (drawdownCurve == null || drawdownCurve.isEmpty()) {
+            List<Double> defaultDrawdown = new ArrayList<>();
+            for (int i = 0; i < equityCurve.size(); i++) {
+                defaultDrawdown.add(0.0);
+            }
+            return defaultDrawdown;
+        }
+        return drawdownCurve; 
+    }
 }

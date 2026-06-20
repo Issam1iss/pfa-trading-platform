@@ -1,5 +1,8 @@
+//basketresponse.java
 package ma.pfa.pfa_backend.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import ma.pfa.pfa_backend.engine.Candle;
 import ma.pfa.pfa_backend.engine.Trade;
 import java.util.List;
@@ -17,6 +20,8 @@ public class BacktestResponse {
     private String strategyName;
     private long executionTimeMs;
     private List<Candle> candles;
+    private String baseCurrency;
+    private String targetCurrency;
 
     public BacktestResponse(
         double totalReturn,
@@ -30,7 +35,9 @@ public class BacktestResponse {
         List<Trade> trades,
         String strategyName,
         long executionTimeMs,
-        List<Candle> candles
+        List<Candle> candles,
+        String baseCurrency,
+        String targetCurrency
     ) {
         this.totalReturn = totalReturn;
         this.maxDrawdown = maxDrawdown;
@@ -44,6 +51,8 @@ public class BacktestResponse {
         this.strategyName = strategyName;
         this.executionTimeMs = executionTimeMs;
         this.candles = candles;
+        this.baseCurrency = baseCurrency;
+        this.targetCurrency = targetCurrency;
     }
 
     // Getters
@@ -53,10 +62,12 @@ public class BacktestResponse {
     public double getProfitFactor() { return profitFactor; }
     public double getFinalCapital() { return finalCapital; }
     public int getTotalTrades() { return totalTrades; }
-    public List<Double> getEquityCurve() { return equityCurve; }
-    public List<Double> getDrawdownCurve() { return drawdownCurve; }
-    public List<Trade> getTrades() { return trades; }
+    public List<Double> getEquityCurve() { return equityCurve != null ? equityCurve : new ArrayList<>(); }
+    public List<Double> getDrawdownCurve() { return drawdownCurve != null ? drawdownCurve : new ArrayList<>(); }
+    public List<Trade> getTrades() { return trades != null ? trades : new ArrayList<>(); }
     public String getStrategyName() { return strategyName; }
     public long getExecutionTimeMs() { return executionTimeMs; }
-    public List<Candle> getCandles() { return candles; }
+    public List<Candle> getCandles() { return candles != null ? candles : new ArrayList<>(); }
+    public String getBaseCurrency() { return baseCurrency; }
+    public String getTargetCurrency() { return targetCurrency; }
 }
