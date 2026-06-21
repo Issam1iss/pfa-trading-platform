@@ -23,6 +23,16 @@
 	</properties>
 	
 	<dependencies>
+
+
+
+		<!-- Spring Security -->
+		<dependency>
+    		<groupId>org.springframework.boot</groupId>
+    		<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+
+
 		<!-- Spring Boot Web MVC -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -50,8 +60,9 @@
 		
 		<!-- Hibernate Community Dialects (pour SQLite) -->
 		<dependency>
-			<groupId>org.hibernate.orm</groupId>
-			<artifactId>hibernate-community-dialects</artifactId>
+    		<groupId>org.hibernate.orm</groupId>
+    		<artifactId>hibernate-community-dialects</artifactId>
+    		<version>6.2.9.Final</version>
 		</dependency>
 		
 		<!-- JSON Processing -->

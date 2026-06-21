@@ -10,7 +10,8 @@ import ReactFlow, {
     Panel
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-
+import { useNavigate } from 'react-router-dom';
+import { authService } from '../../services/authService';
 import IndicatorNode from './nodes/IndicatorNode';
 import ConditionNode from './nodes/ConditionNode';
 import ActionNode from './nodes/ActionNode';
@@ -122,6 +123,12 @@ const initialEdges = [
 ];
 
 export default function StrategyEditor() {
+    const navigate = useNavigate();
+    const user = authService.getUser()
+    const handleLogout = async () => {
+        await authService.logout();
+        navigate('/login');
+    };    
     const [nodes, setNodes] = useState(initialNodes);
     const [edges, setEdges] = useState(initialEdges);
     const [results, setResults] = useState(null);
@@ -131,6 +138,7 @@ export default function StrategyEditor() {
     const [showParamsPanel, setShowParamsPanel] = useState(false);
     const [candleData, setCandleData] = useState([]);
     const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
+
     
     // Paramètres du backtest
     const [backtestParams, setBacktestParams] = useState({
@@ -629,8 +637,60 @@ export default function StrategyEditor() {
     );
 
     return (
-        <div style={{ height: '100vh', width: '100vw', display: 'flex', margin: 0, padding: 0 }}>
-            
+        <div style={{ height: '100vh', width: '100vw', display: 'flex', flexDirection: 'column', margin: 0, padding: 0 }}>
+
+            {/* ✅ HEADER AVEC LOGOUT - AJOUTER ICI (après le div principal, avant la Sidebar) */}
+            <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '8px 24px',
+                background: '#0c0e1a',
+                borderBottom: '1px solid rgba(100, 100, 255, 0.1)',
+                flexShrink: 0,
+                zIndex: 10,
+                height: '50px'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <span style={{ color: '#f8fafc', fontWeight: 'bold', fontSize: '16px' }}>
+                        📈 Strategy Builder
+                    </span>
+                    <span style={{ color: '#64748b', fontSize: '12px' }}>
+                        👤 {user?.email || 'Utilisateur'}
+                    </span>
+                </div>
+
+                <button
+                    onClick={handleLogout}
+                    style={{
+                        padding: '6px 18px',
+                        background: 'rgba(239, 68, 68, 0.15)',
+                        border: '1px solid rgba(239, 68, 68, 0.3)',
+                        borderRadius: '8px',
+                        color: '#ef4444',
+                        cursor: 'pointer',
+                        fontWeight: 'bold',
+                        fontSize: '13px',
+                        transition: 'all 0.3s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(239, 68, 68, 0.3)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)';
+                    }}
+                >
+                    🚪 Déconnexion
+                </button>
+            </div>
+
+
+
+
+
+
+
+
             {/* Sidebar à gauche */}
             <Sidebar 
                 onAddNode={addNode}

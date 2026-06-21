@@ -1,9 +1,11 @@
 // src/pages/HomePage.jsx
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';  // ← AJOUTER
 
-const HomePage = ({ onEnterWorkspace }) => {
+const HomePage = () => {  // ← SUPPRIMER onEnterWorkspace
     const [stars, setStars] = useState([]);
     const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+    const navigate = useNavigate();  // ← AJOUTER
 
     // Génération des étoiles
     useEffect(() => {
@@ -162,7 +164,6 @@ const HomePage = ({ onEnterWorkspace }) => {
                         }}
                     />
                 ))}
-                {/* Étoiles filantes */}
                 <div style={{
                     position: 'absolute',
                     top: '10%',
@@ -291,9 +292,9 @@ const HomePage = ({ onEnterWorkspace }) => {
                     No-Code Trading Strategy Builder
                 </p>
 
-                {/* ✅ BOUTON SIMPLE VERS L'ESPACE DE TRAVAIL */}
+                {/* ✅ BOUTON VERS L'ESPACE DE TRAVAIL AVEC NAVIGATE */}
                 <button
-                    onClick={onEnterWorkspace}
+                    onClick={() => navigate('/workspace')}
                     style={{
                         position: 'relative',
                         padding: '16px 48px',
@@ -320,7 +321,6 @@ const HomePage = ({ onEnterWorkspace }) => {
                         e.currentTarget.style.boxShadow = '0 4px 40px rgba(76, 29, 149, 0.4)';
                     }}
                 >
-                    {/* Effet de brillance au survol */}
                     <span style={{
                         position: 'absolute',
                         top: '-50%',
