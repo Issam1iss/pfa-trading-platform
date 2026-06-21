@@ -1,5 +1,5 @@
 // src/components/editor/StrategyEditor.jsx
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import ReactFlow, {
     addEdge,
     applyNodeChanges,
@@ -10,8 +10,7 @@ import ReactFlow, {
     Panel
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { useNavigate } from 'react-router-dom';
-import { authService } from '../../services/authService';
+
 import IndicatorNode from './nodes/IndicatorNode';
 import ConditionNode from './nodes/ConditionNode';
 import ActionNode from './nodes/ActionNode';
@@ -28,77 +27,85 @@ const nodeTypes = {
     exit: ExitConditionNode,
 };
 
-// Nœuds initiaux avec 2 indicateurs SMA pour tester le crossover
+// ✅ NŒUDS INITIAUX AVEC LES BONS HANDLES
 const initialNodes = [
     {
         id: '1',
         type: 'indicator',
-        position: { x: 350, y: 100 },
+        position: { x: 100, y: 100 },
         data: {
             type: 'SMA',
             period: 20,
-            label: 'SMA Lent'
+            label: 'SMA Lent',
+            source: 'close',
+            onUpdate: null  // Sera remplacé par la vraie fonction
         }
     },
     {
         id: '2',
         type: 'indicator',
-        position: { x: 350, y: 250 },
+        position: { x: 100, y: 250 },
         data: {
             type: 'SMA',
             period: 5,
-            label: 'SMA Rapide'
+            label: 'SMA Rapide',
+            source: 'close',
+            onUpdate: null
         }
     },
     {
         id: '3',
         type: 'condition',
-        position: { x: 600, y: 175 },
+        position: { x: 350, y: 175 },
         data: {
             operator: 'cross_over',
             leftSource: '2',
             rightSource: '1',
-            label: 'Croisement HAUT'
+            label: 'Croisement HAUT',
+            onUpdate: null
         }
     },
     {
         id: '4',
         type: 'action',
-        position: { x: 850, y: 175 },
+        position: { x: 600, y: 175 },
         data: {
             action: 'BUY',
-            label: 'Achat'
+            label: 'Achat',
+            onUpdate: null
         }
     },
     {
         id: '5',
         type: 'exit',
-        position: { x: 850, y: 300 },
+        position: { x: 600, y: 300 },
         data: {
             exitType: 'both',
             stopLossPct: 2,
             takeProfitPct: 5,
-            label: 'Stop Loss / Take Profit'
+            label: 'Stop Loss / Take Profit',
+            onUpdate: null
         }
     },
 ];
 
+// ✅ EDGES CORRECTS
 const initialEdges = [
     {
-        id: 'e1-3',
+        id: 'e1-3-left',
         source: '1',
         target: '3',
         sourceHandle: 'out',
-        targetHandle: 'in',
+        targetHandle: 'left',
         animated: true,
         style: { stroke: '#888', strokeWidth: 2 }
     },
     {
-        id: 'e2-3',
+        id: 'e2-3-right',
         source: '2',
         target: '3',
         sourceHandle: 'out',
-        targetHandle: 'in',
+        targetHandle: 'right',
         animated: true,
         style: { stroke: '#888', strokeWidth: 2 }
     },
@@ -123,13 +130,7 @@ const initialEdges = [
 ];
 
 export default function StrategyEditor() {
-    const navigate = useNavigate();
-    const user = authService.getUser()
-    const handleLogout = async () => {
-        await authService.logout();
-        navigate('/login');
-    };    
-    const [nodes, setNodes] = useState(initialNodes);
+    const [nodes, setNodes] = useState([]);
     const [edges, setEdges] = useState(initialEdges);
     const [results, setResults] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -138,7 +139,7 @@ export default function StrategyEditor() {
     const [showParamsPanel, setShowParamsPanel] = useState(false);
     const [candleData, setCandleData] = useState([]);
     const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-
+    const [isInitialized, setIsInitialized] = useState(false);
     
     // Paramètres du backtest
     const [backtestParams, setBacktestParams] = useState({
@@ -154,6 +155,42 @@ export default function StrategyEditor() {
     
     const reactFlowWrapper = useRef(null);
     const [reactFlowInstance, setReactFlowInstance] = useState(null);
+
+    // ✅ METTRE À JOUR LES DONNÉES D'UN NŒUD
+    const updateNodeData = useCallback((nodeId, newData) => {
+        console.log(`🔄 Mise à jour du nœud ${nodeId}:`, newData);
+        setNodes((nds) =>
+            nds.map((node) => {
+                if (node.id === nodeId) {
+                    return { 
+                        ...node, 
+                        data: { 
+                            ...node.data, 
+                            ...newData,
+                            onUpdate: updateNodeData 
+                        } 
+                    };
+                }
+                return node;
+            })
+        );
+    }, []);
+
+    // ✅ INITIALISER LES NŒUDS AVEC LA BONNE FONCTION
+    useEffect(() => {
+        if (!isInitialized) {
+            const initializedNodes = initialNodes.map(node => ({
+                ...node,
+                data: {
+                    ...node.data,
+                    onUpdate: updateNodeData
+                }
+            }));
+            setNodes(initializedNodes);
+            setIsInitialized(true);
+            console.log('✅ Nœuds initialisés avec onUpdate');
+        }
+    }, [updateNodeData, isInitialized]);
 
     const onNodesChange = useCallback(
         (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
@@ -178,17 +215,6 @@ export default function StrategyEditor() {
         setSelectedNode(null);
     }, []);
 
-    // Mettre à jour les données d'un nœud
-    const updateNodeData = useCallback((nodeId, newData) => {
-        setNodes((nds) =>
-            nds.map((node) =>
-                node.id === nodeId
-                    ? { ...node, data: { ...node.data, ...newData } }
-                    : node
-            )
-        );
-    }, []);
-
     // Ajouter un nouveau nœud avec callback de mise à jour
     const addNode = (type) => {
         const defaultData = getDefaultData(type);
@@ -207,15 +233,22 @@ export default function StrategyEditor() {
     const getDefaultData = (type) => {
         switch (type) {
             case 'indicator':
-                return { type: 'SMA', period: 14, label: 'Nouvel Indicateur', onUpdate: updateNodeData };
+                return { 
+                    type: 'SMA', 
+                    period: 14, 
+                    label: 'Nouvel Indicateur', 
+                    source: 'close',
+                    maColor: '#f59e0b',
+                    maWidth: 2
+                };
             case 'condition':
-                return { operator: '>', label: 'Nouvelle Condition', onUpdate: updateNodeData };
+                return { operator: '>', label: 'Nouvelle Condition' };
             case 'action':
-                return { action: 'BUY', label: 'Nouvelle Action', onUpdate: updateNodeData };
+                return { action: 'BUY', label: 'Nouvelle Action' };
             case 'exit':
-                return { exitType: 'both', stopLossPct: 2, takeProfitPct: 5, label: 'Stop Loss / Take Profit', onUpdate: updateNodeData };
+                return { exitType: 'both', stopLossPct: 2, takeProfitPct: 5, label: 'Stop Loss / Take Profit' };
             default:
-                return { onUpdate: updateNodeData };
+                return {};
         }
     };
 
@@ -230,9 +263,8 @@ export default function StrategyEditor() {
         }
     };
 
-    // Exporter la stratégie en JSON
+    // ✅ EXPORTER LA STRATÉGIE
     const exportStrategy = () => {
-        // Nettoyer les fonctions des données avant export
         const cleanNodes = nodes.map(node => {
             const { onUpdate, ...cleanData } = node.data;
             return {
@@ -244,55 +276,139 @@ export default function StrategyEditor() {
         });
         
         const strategy = {
+            version: '2.0',
+            exportedAt: new Date().toISOString(),
             nodes: cleanNodes,
             edges: edges.map(edge => ({
                 id: edge.id,
                 source: edge.source,
                 target: edge.target,
-                sourceHandle: edge.sourceHandle,
-                targetHandle: edge.targetHandle
-            })),
-            exportedAt: new Date().toISOString(),
-            version: '2.0'
+                sourceHandle: edge.sourceHandle || null,
+                targetHandle: edge.targetHandle || null,
+                animated: edge.animated !== undefined ? edge.animated : true,
+                style: edge.style || { stroke: '#888', strokeWidth: 2 }
+            }))
         };
         
+        console.log("📤 Export de la stratégie:", strategy);
+        
         const dataStr = JSON.stringify(strategy, null, 2);
-        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
-        const exportFileDefaultName = `strategy_${Date.now()}.json`;
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
         
         const linkElement = document.createElement('a');
-        linkElement.setAttribute('href', dataUri);
-        linkElement.setAttribute('download', exportFileDefaultName);
+        linkElement.setAttribute('href', url);
+        linkElement.setAttribute('download', `strategy_${Date.now()}.json`);
+        document.body.appendChild(linkElement);
         linkElement.click();
+        document.body.removeChild(linkElement);
+        URL.revokeObjectURL(url);
     };
 
-    // Importer une stratégie depuis JSON
+    // ✅ IMPORTER LA STRATÉGIE
     const importStrategy = (event) => {
         const file = event.target.files[0];
-        if (!file) return;
+        console.log("📂 Fichier sélectionné:", file?.name);
+        
+        if (!file) {
+            console.log("❌ Aucun fichier sélectionné");
+            return;
+        }
         
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
                 const strategy = JSON.parse(e.target.result);
-                if (strategy.nodes && strategy.edges) {
-                    // Réattacher les fonctions de callback
-                    const nodesWithCallbacks = strategy.nodes.map(node => ({
-                        ...node,
-                        data: {
-                            ...node.data,
-                            onUpdate: updateNodeData
-                        }
-                    }));
-                    setNodes(nodesWithCallbacks);
-                    setEdges(strategy.edges);
-                    alert('Stratégie importée avec succès !');
-                } else {
-                    alert('Format de fichier invalide');
+                console.log("✅ Stratégie parsée:", strategy);
+                
+                if (!strategy.nodes || !strategy.edges) {
+                    alert('❌ Format de fichier invalide');
+                    return;
                 }
+                
+                // ✅ RESTAURER TOUTES LES DONNÉES DES NŒUDS
+                const restoredNodes = strategy.nodes.map(node => {
+                    const data = node.data || {};
+                    let restoredData = { ...data };
+                    
+                    switch (node.type) {
+                        case 'indicator':
+                            restoredData = {
+                                ...restoredData,
+                                type: data.type || 'SMA',
+                                period: data.period || 14,
+                                label: data.label || 'Indicateur',
+                                source: data.source || 'close',
+                                smaType: data.smaType || 'simple',
+                                rsiLevels: data.rsiLevels || { overbought: 70, oversold: 30 },
+                                maColor: data.maColor || '#f59e0b',
+                                maWidth: data.maWidth || 2,
+                                onUpdate: updateNodeData
+                            };
+                            break;
+                            
+                        case 'condition':
+                            restoredData = {
+                                ...restoredData,
+                                operator: data.operator || '>',
+                                label: data.label || 'Condition',
+                                leftSource: data.leftSource || '',
+                                rightSource: data.rightSource || '',
+                                onUpdate: updateNodeData
+                            };
+                            break;
+                            
+                        case 'action':
+                            restoredData = {
+                                ...restoredData,
+                                action: data.action || 'BUY',
+                                label: data.label || 'Action',
+                                onUpdate: updateNodeData
+                            };
+                            break;
+                            
+                        case 'exit':
+                            restoredData = {
+                                ...restoredData,
+                                exitType: data.exitType || 'both',
+                                stopLossPct: data.stopLossPct || 2,
+                                takeProfitPct: data.takeProfitPct || 5,
+                                label: data.label || 'Stop Loss / Take Profit',
+                                onUpdate: updateNodeData
+                            };
+                            break;
+                            
+                        default:
+                            restoredData = {
+                                ...restoredData,
+                                onUpdate: updateNodeData
+                            };
+                    }
+                    
+                    return {
+                        id: node.id,
+                        type: node.type,
+                        position: node.position || { x: 350, y: 100 },
+                        data: restoredData
+                    };
+                });
+                
+                console.log("✅ Nœuds restaurés:", restoredNodes.length);
+                
+                setNodes(restoredNodes);
+                setEdges(strategy.edges);
+                
+                setTimeout(() => {
+                    if (reactFlowInstance) {
+                        reactFlowInstance.fitView({ padding: 0.2 });
+                    }
+                }, 100);
+                
+                alert(`✅ Stratégie importée avec succès ! (${restoredNodes.length} nœuds, ${strategy.edges.length} connexions)`);
+                
             } catch (error) {
-                console.error('Erreur lors de l\'import:', error);
-                alert('Erreur lors de l\'import du fichier');
+                console.error('❌ Erreur:', error);
+                alert(`❌ Erreur: ${error.message}`);
             }
         };
         reader.readAsText(file);
@@ -372,7 +488,21 @@ export default function StrategyEditor() {
         }
     };
 
-    // Panneau de paramètres flottant - TOUS LES CHAMPS EN TEXT
+    // ✅ RÉINITIALISER LA STRATÉGIE PAR DÉFAUT
+    const resetToDefaultStrategy = () => {
+        const resetNodes = initialNodes.map(node => ({
+            ...node,
+            data: {
+                ...node.data,
+                onUpdate: updateNodeData
+            }
+        }));
+        setNodes(resetNodes);
+        setEdges(initialEdges);
+        alert('✅ Stratégie réinitialisée !');
+    };
+
+    // Panneau de paramètres flottant
     const ParametersPanel = () => (
         <div style={{
             position: 'fixed',
@@ -396,7 +526,6 @@ export default function StrategyEditor() {
                 </button>
             </div>
             
-            {/* Capital initial - TEXT */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                     💰 Capital initial (€)
@@ -423,7 +552,6 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Commission - TEXT */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                     💸 Commission (€)
@@ -450,7 +578,6 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Slippage - TEXT */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                     📉 Slippage (%)
@@ -477,7 +604,6 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Taille position - TEXT */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                     📊 Taille position (€)
@@ -504,7 +630,6 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Paire de devises */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                     📊 Paire de devises
@@ -570,10 +695,9 @@ export default function StrategyEditor() {
                 </div>
             </div>
             
-            {/* Date de début */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                     Date de début
+                    📅 Date de début
                 </label>
                 <input
                     type="date"
@@ -591,10 +715,9 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Date de fin */}
             <div style={{ marginBottom: '20px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                     Date de fin
+                    📅 Date de fin
                 </label>
                 <input
                     type="date"
@@ -612,7 +735,6 @@ export default function StrategyEditor() {
                 />
             </div>
             
-            {/* Bouton lancer */}
             <button
                 onClick={() => {
                     handleRunBacktest(backtestParams);
@@ -637,60 +759,8 @@ export default function StrategyEditor() {
     );
 
     return (
-        <div style={{ height: '100vh', width: '100vw', display: 'flex', flexDirection: 'column', margin: 0, padding: 0 }}>
-
-            {/* ✅ HEADER AVEC LOGOUT - AJOUTER ICI (après le div principal, avant la Sidebar) */}
-            <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '8px 24px',
-                background: '#0c0e1a',
-                borderBottom: '1px solid rgba(100, 100, 255, 0.1)',
-                flexShrink: 0,
-                zIndex: 10,
-                height: '50px'
-            }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <span style={{ color: '#f8fafc', fontWeight: 'bold', fontSize: '16px' }}>
-                        📈 Strategy Builder
-                    </span>
-                    <span style={{ color: '#64748b', fontSize: '12px' }}>
-                        👤 {user?.email || 'Utilisateur'}
-                    </span>
-                </div>
-
-                <button
-                    onClick={handleLogout}
-                    style={{
-                        padding: '6px 18px',
-                        background: 'rgba(239, 68, 68, 0.15)',
-                        border: '1px solid rgba(239, 68, 68, 0.3)',
-                        borderRadius: '8px',
-                        color: '#ef4444',
-                        cursor: 'pointer',
-                        fontWeight: 'bold',
-                        fontSize: '13px',
-                        transition: 'all 0.3s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(239, 68, 68, 0.3)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)';
-                    }}
-                >
-                    🚪 Déconnexion
-                </button>
-            </div>
-
-
-
-
-
-
-
-
+        <div style={{ height: '100vh', width: '100vw', display: 'flex', margin: 0, padding: 0 }}>
+            
             {/* Sidebar à gauche */}
             <Sidebar 
                 onAddNode={addNode}
@@ -704,8 +774,8 @@ export default function StrategyEditor() {
                 onToggleSidebar={setIsSidebarExpanded}
             />
             
-            {/* Contenu principal avec décalage pour la sidebar */}
-            <div style={{ flex: 1, marginLeft: '280px', display: 'flex', flexDirection: 'column' }}>
+            {/* Contenu principal */}
+            <div style={{ flex: 1, marginLeft: isSidebarExpanded ? '280px' : '60px', display: 'flex', flexDirection: 'column', transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}>
                 
                 <Toolbar
                     onShowCandles={() => setShowCandles(true)}
@@ -747,7 +817,7 @@ export default function StrategyEditor() {
                             }}
                         />
                         <Panel position="top-left" style={{ backgroundColor: 'rgba(255,255,255,0.9)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px' }}>
-                             Glissez-déposez des blocs | Connectez les entrées/sorties
+                            🖱️ Glissez-déposez des blocs | Connectez les entrées/sorties
                         </Panel>
                     </ReactFlow>
                 </div>
@@ -758,23 +828,23 @@ export default function StrategyEditor() {
             
             {/* Modal des résultats */}
             {results && (
-                     <BacktestResults 
-                            results={results} 
-                            onClose={() => setResults(null)}
-                            startDate={backtestParams.startDate}   // ✅ AJOUTER
-                            endDate={backtestParams.endDate}       // ✅ AJOUTER
-                    />
-                    )}
+                <BacktestResults 
+                    results={results} 
+                    onClose={() => setResults(null)}
+                    startDate={backtestParams.startDate}
+                    endDate={backtestParams.endDate}
+                />
+            )}
             
             {/* Modal des chandeliers */}
             {showCandles && (
                 <CandleModal 
-                            isOpen={showCandles} 
-                            onClose={() => setShowCandles(false)} 
-                            candleData={candleData}
-                            baseCurrency={backtestParams.baseCurrency}
-                            targetCurrency={backtestParams.targetCurrency}
-                            strategyNodes={nodes}
+                    isOpen={showCandles} 
+                    onClose={() => setShowCandles(false)} 
+                    candleData={candleData}
+                    baseCurrency={backtestParams.baseCurrency}
+                    targetCurrency={backtestParams.targetCurrency}
+                    strategyNodes={nodes}
                 />
             )}
         </div>
