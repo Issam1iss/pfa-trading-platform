@@ -357,6 +357,7 @@ const Sidebar = ({
                     color="#8b5cf6"
                 />
                 
+                {/* ✅ IMPORT JSON - VERSION CORRIGÉE */}
                 <div
                     style={{
                         width: isExpanded ? '100%' : '40px',
@@ -390,7 +391,6 @@ const Sidebar = ({
                         e.currentTarget.style.boxShadow = 'none';
                         e.currentTarget.style.transform = 'translateX(0)';
                     }}
-                    onClick={onImport}
                 >
                     <div style={{
                         width: '28px',
@@ -407,7 +407,26 @@ const Sidebar = ({
                         📂
                     </div>
                     {isExpanded && <span>Importer JSON</span>}
-                    <input type="file" accept=".json" onChange={onImport} style={{ display: 'none' }} />
+                    {/* ✅ INPUT FONCTIONNEL AVEC onImport */}
+                    <input 
+                        type="file" 
+                        accept=".json" 
+                        onChange={(e) => {
+                            if (e.target.files && e.target.files.length > 0) {
+                                onImport(e);
+                            }
+                        }} 
+                        style={{ 
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            opacity: 0,
+                            cursor: 'pointer',
+                            zIndex: 2,
+                        }} 
+                    />
                 </div>
 
                 <Divider />

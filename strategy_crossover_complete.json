@@ -1,0 +1,100 @@
+{
+  "version": "2.0",
+  "exportedAt": "2026-06-20T19:21:45.442Z",
+  "nodes": [
+    {
+      "id": "sma_rapide",
+      "type": "indicator",
+      "position": { "x": 80, "y": 80 },
+      "data": {
+        "type": "SMA",
+        "period": 5,
+        "label": "SMA Rapide (5)",
+        "source": "close"
+      }
+    },
+    {
+      "id": "sma_lent",
+      "type": "indicator",
+      "position": { "x": 80, "y": 250 },
+      "data": {
+        "type": "SMA",
+        "period": 10,
+        "label": "SMA Lent (10)",
+        "source": "close"
+      }
+    },
+    {
+      "id": "condition_buy",
+      "type": "condition",
+      "position": { "x": 350, "y": 130 },
+      "data": {
+        "operator": "cross_over",
+        "leftSource": "sma_rapide",
+        "rightSource": "sma_lent",
+        "label": "Croisement HAUT → BUY"
+      }
+    },
+    {
+      "id": "action_buy",
+      "type": "action",
+      "position": { "x": 600, "y": 100 },
+      "data": {
+        "action": "BUY",
+        "label": "Achat"
+      }
+    },
+    {
+      "id": "exit_buy",
+      "type": "exit",
+      "position": { "x": 850, "y": 80 },
+      "data": {
+        "exitType": "both",
+        "stopLossPct": 1,
+        "takeProfitPct": 2,
+        "label": "SL 1% / TP 2%"
+      }
+    },
+    {
+      "id": "condition_sell",
+      "type": "condition",
+      "position": { "x": 350, "y": 330 },
+      "data": {
+        "operator": "cross_under",
+        "leftSource": "sma_rapide",
+        "rightSource": "sma_lent",
+        "label": "Croisement BAS → SELL"
+      }
+    },
+    {
+      "id": "action_sell",
+      "type": "action",
+      "position": { "x": 600, "y": 360 },
+      "data": {
+        "action": "SELL",
+        "label": "Vente"
+      }
+    },
+    {
+      "id": "exit_sell",
+      "type": "exit",
+      "position": { "x": 850, "y": 380 },
+      "data": {
+        "exitType": "both",
+        "stopLossPct": 1,
+        "takeProfitPct": 2,
+        "label": "SL 1% / TP 2%"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-3", "source": "sma_rapide", "target": "condition_buy", "sourceHandle": "out", "targetHandle": "left" },
+    { "id": "e2-3", "source": "sma_lent", "target": "condition_buy", "sourceHandle": "out", "targetHandle": "right" },
+    { "id": "e3-4", "source": "condition_buy", "target": "action_buy", "sourceHandle": "out", "targetHandle": "in" },
+    { "id": "e4-5", "source": "action_buy", "target": "exit_buy", "sourceHandle": "out", "targetHandle": "in" },
+    { "id": "e1-6", "source": "sma_rapide", "target": "condition_sell", "sourceHandle": "out", "targetHandle": "left" },
+    { "id": "e2-6", "source": "sma_lent", "target": "condition_sell", "sourceHandle": "out", "targetHandle": "right" },
+    { "id": "e6-7", "source": "condition_sell", "target": "action_sell", "sourceHandle": "out", "targetHandle": "in" },
+    { "id": "e7-8", "source": "action_sell", "target": "exit_sell", "sourceHandle": "out", "targetHandle": "in" }
+  ]
+}

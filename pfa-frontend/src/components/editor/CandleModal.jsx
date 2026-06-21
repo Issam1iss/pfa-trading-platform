@@ -17,7 +17,8 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
         rsi: false,
         macd: false,
         bollinger: false,
-        volume: true
+        volume: false
+    
     });
 
     const animationRef = useRef(null);
@@ -25,13 +26,8 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
     const containerRef = useRef(null);
     const initializedRef = useRef(false);
 
-    // ✅ DÉTECTION DES INDICATEURS À L'OUVERTURE
+    // ✅ DÉTECTION DES INDICATEURS
     useEffect(() => {
-        console.log("=== CandleModal - Détection des indicateurs ===");
-        console.log("isOpen:", isOpen);
-        console.log("strategyNodes:", strategyNodes);
-        console.log("initializedRef.current:", initializedRef.current);
-        
         if (isOpen && !initializedRef.current) {
             const indicators = {
                 sma: false,
@@ -42,100 +38,165 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 volume: true
             };
 
-            // ✅ PARCOURIR LES NŒUDS POUR DÉTECTER LES INDICATEURS
             if (strategyNodes && strategyNodes.length > 0) {
-                console.log("📊 Analyse des nœuds de stratégie...");
                 strategyNodes.forEach(node => {
-                    console.log("  Nœud:", node.type, node.data?.type);
                     if (node.type === 'indicator') {
                         const indicatorType = node.data?.type || '';
-                        console.log("    Indicateur trouvé:", indicatorType);
                         switch(indicatorType) {
-                            case 'SMA':
-                                indicators.sma = true;
-                                console.log("    ✅ SMA activé");
-                                break;
-                            case 'EMA':
-                                indicators.ema = true;
-                                console.log("    ✅ EMA activé");
-                                break;
-                            case 'RSI':
-                                indicators.rsi = true;
-                                console.log("    ✅ RSI activé");
-                                break;
-                            case 'MACD':
-                                indicators.macd = true;
-                                console.log("    ✅ MACD activé");
-                                break;
+                            case 'SMA': indicators.sma = true; break;
+                            case 'EMA': indicators.ema = true; break;
+                            case 'RSI': indicators.rsi = true; break;
+                            case 'MACD': indicators.macd = true; break;
                             case 'BB':
-                            case 'Bollinger Bands':
-                                indicators.bollinger = true;
-                                console.log("    ✅ Bollinger activé");
-                                break;
-                            default:
-                                console.log("    ⚠️ Indicateur non reconnu:", indicatorType);
-                                break;
+                            case 'Bollinger Bands': indicators.bollinger = true; break;
+                            default: break;
                         }
                     }
                 });
-            } else {
-                console.log("⚠️ Aucun nœud de stratégie trouvé");
             }
 
-            console.log("📊 Indicateurs détectés:", indicators);
             setShowIndicators(indicators);
             initializedRef.current = true;
         }
         
-        // ✅ RÉINITIALISER QUAND LE MODAL SE FERME
         if (!isOpen) {
             initializedRef.current = false;
         }
     }, [isOpen, strategyNodes]);
 
-    // GETTERS POUR LES DEVISES
-    const getCurrencyPair = () => {
-        return `${baseCurrency}/${targetCurrency}`;
+    // ✅ RÉCUPÉRATION DES DONNÉES
+    useEffect(() => {
+        if (isOpen && baseCurrency && targetCurrency) {
+            setLoading(true);
+            
+            // ✅ SI DES DONNÉES SONT PASSÉES EN PROP
+            if (candleData && candleData.length > 0) {
+                console.log('📊 Utilisation des données en prop:', candleData.length);
+                const validCandles = candleData
+                    .filter(c => c && typeof c.open === 'number' && typeof c.high === 'number' && typeof c.low === 'number' && typeof c.close === 'number')
+                    .map(c => ({
+                        ...c,
+                        open: Number(c.open),
+                        high: Number(c.high),
+                        low: Number(c.low),
+                        close: Number(c.close),
+                        volume: Number(c.volume) || 0,
+                    }));
+                setValidatedData(validCandles);
+                setDisplayData(validCandles);
+                setLoading(false);
+            } else {
+                // ✅ APPEL À L'API
+                fetchCandleDataFromApi(baseCurrency, targetCurrency);
+            }
+        }
+    }, [isOpen, baseCurrency, targetCurrency, candleData]);
+
+    // ✅ APPEL À L'API BACKEND
+    const fetchCandleDataFromApi = async (base, target) => {
+        try {
+            const startDate = '2024-01-01';
+            const endDate = '2024-12-31';
+            
+            const response = await fetch(
+                `http://localhost:8080/api/backtest/data?base=${base}&target=${target}&startDate=${startDate}&endDate=${endDate}`
+            );
+            
+            if (!response.ok) {
+                throw new Error('Erreur lors de la récupération des données');
+            }
+            
+            const data = await response.json();
+            console.log('📊 Données récupérées depuis l\'API:', data.length);
+            
+            if (data && data.length > 0) {
+                const validCandles = data
+                    .filter(c => c && typeof c.open === 'number' && typeof c.high === 'number' && typeof c.low === 'number' && typeof c.close === 'number')
+                    .map(c => ({
+                        ...c,
+                        open: Number(c.open),
+                        high: Number(c.high),
+                        low: Number(c.low),
+                        close: Number(c.close),
+                        volume: Number(c.volume) || 0,
+                    }));
+                setValidatedData(validCandles);
+                setDisplayData(validCandles);
+            }
+            setLoading(false);
+            
+        } catch (error) {
+            console.error('❌ Erreur:', error);
+            // ✅ GÉNÉRER DES DONNÉES SIMULÉES EN CAS D'ERREUR
+            generateFallbackData(base, target);
+            setLoading(false);
+        }
     };
+
+    // ✅ DONNÉES SIMULÉES DE SECOURS
+    const generateFallbackData = (base, target) => {
+        console.log('📊 Génération de données simulées pour', base, target);
+        
+        const candles = [];
+        const startDate = new Date('2024-01-01');
+        const endDate = new Date('2024-12-31');
+        
+        let basePrice = 1.10;
+        const defaultRates = {
+            'MAD/USD': 0.103,
+            'MAD/EUR': 0.093,
+            'MAD/GBP': 0.079,
+            'EUR/USD': 1.10,
+            'EUR/GBP': 0.85,
+            'USD/GBP': 0.77,
+        };
+        const key = `${base}/${target}`;
+        if (defaultRates[key]) {
+            basePrice = defaultRates[key];
+        }
+        
+        let currentDate = new Date(startDate);
+        let i = 0;
+        while (currentDate <= endDate) {
+            if (currentDate.getDay() !== 0 && currentDate.getDay() !== 6) {
+                const progress = i / 365;
+                const variation = Math.sin(progress * 6.28 * 3) * 0.03;
+                const trend = progress * 0.05;
+                
+                const price = basePrice * (1 + variation + trend);
+                
+                candles.push({
+                    timestamp: currentDate.toISOString().split('T')[0],
+                    open: Math.round(price * (1 - 0.0003) * 100000) / 100000,
+                    high: Math.round(price * (1 + 0.0007) * 100000) / 100000,
+                    low: Math.round(price * (1 - 0.0007) * 100000) / 100000,
+                    close: Math.round(price * 100000) / 100000,
+                    volume: 1000000 + (i % 100) * 20000
+                });
+                i++;
+            }
+            currentDate.setDate(currentDate.getDate() + 1);
+        }
+        
+        console.log('✅', candles.length, 'bougies simulées générées');
+        setValidatedData(candles);
+        setDisplayData(candles);
+        setLoading(false);
+    };
+
+    // ✅ GETTERS POUR LES DEVISES
+    const getCurrencyPair = () => `${baseCurrency}/${targetCurrency}`;
 
     const getFullCurrencyName = (code) => {
         const names = {
-            'EUR': 'Euro',
-            'USD': 'Dollar US',
-            'GBP': 'Livre Sterling',
-            'JPY': 'Yen Japonais',
-            'CHF': 'Franc Suisse',
-            'CAD': 'Dollar Canadien',
-            'AUD': 'Dollar Australien',
-            'NZD': 'Dollar Néo-Zélandais',
-            'MAD': 'Dirham Marocain'
+            'EUR': 'Euro', 'USD': 'Dollar US', 'GBP': 'Livre Sterling',
+            'JPY': 'Yen Japonais', 'CHF': 'Franc Suisse', 'CAD': 'Dollar Canadien',
+            'AUD': 'Dollar Australien', 'NZD': 'Dollar Néo-Zélandais', 'MAD': 'Dirham Marocain'
         };
         return names[code] || code;
     };
 
-    // Initialisation des données
-    useEffect(() => {
-        if (isOpen && candleData && candleData.length > 0) {
-            setLoading(true);
-            const validCandles = candleData
-                .filter(c => c && typeof c.open === 'number' && typeof c.high === 'number' && typeof c.low === 'number' && typeof c.close === 'number')
-                .map(c => ({
-                    ...c,
-                    open: Number(c.open),
-                    high: Number(c.high),
-                    low: Number(c.low),
-                    close: Number(c.close),
-                    volume: Number(c.volume) || 0,
-                }));
-            setValidatedData(validCandles);
-            setDisplayData([]);
-            setCurrentStep(0);
-            setIsPlaying(false);
-            setLoading(false);
-        }
-    }, [isOpen, candleData]);
-
-    // Animation
+    // ✅ ANIMATION
     useEffect(() => {
         if (isPlaying && validatedData.length > 0) {
             animationRef.current = setInterval(() => {
@@ -152,7 +213,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
         return () => clearInterval(animationRef.current);
     }, [isPlaying, playSpeed, validatedData.length]);
 
-    // Mise à jour des données affichées
+    // ✅ MISE À JOUR DES DONNÉES AFFICHÉES
     useEffect(() => {
         if (currentStep > 0 && validatedData.length > 0) {
             setDisplayData(validatedData.slice(0, currentStep + 1));
@@ -163,7 +224,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
         }
     }, [currentStep, validatedData, isPlaying]);
 
-    // Création du graphique
+    // ✅ CRÉATION DU GRAPHIQUE
     useEffect(() => {
         if (!containerRef.current || displayData.length === 0) return;
 
@@ -217,7 +278,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
             });
 
-            // Chandeliers
+            // ✅ CHANDELIERS
             const candlestickSeries = chart.addCandlestickSeries({
                 upColor: '#22c55e',
                 downColor: '#ef4444',
@@ -231,8 +292,8 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
             });
 
             const formattedData = displayData.map((candle, index) => ({
-                time: Math.floor(new Date(candle.timestamp).getTime() / 1000) || 
-                      Math.floor(Date.now() / 1000) - (displayData.length - index) * 3600,
+                time: Math.floor(new Date(candle.timestamp + 'T00:00:00').getTime() / 1000) || 
+                      Math.floor(Date.now() / 1000) - (displayData.length - index) * 86400,
                 open: Number(candle.open),
                 high: Number(candle.high),
                 low: Number(candle.low),
@@ -241,7 +302,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
 
             candlestickSeries.setData(formattedData);
 
-            // SMA
+            // ✅ SMA
             if (showIndicators.sma) {
                 const smaPeriod = 20;
                 if (formattedData.length > smaPeriod) {
@@ -263,7 +324,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 }
             }
 
-            // EMA
+            // ✅ EMA
             if (showIndicators.ema) {
                 const emaPeriod = 12;
                 if (formattedData.length > emaPeriod) {
@@ -288,7 +349,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 }
             }
 
-            // RSI
+            // ✅ RSI
             if (showIndicators.rsi) {
                 const rsiPeriod = 14;
                 if (formattedData.length > rsiPeriod) {
@@ -338,7 +399,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 }
             }
 
-            // MACD
+            // ✅ MACD
             if (showIndicators.macd) {
                 const fastPeriod = 12;
                 const slowPeriod = 26;
@@ -420,7 +481,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 }
             }
 
-            // Bollinger Bands
+            // ✅ Bollinger Bands
             if (showIndicators.bollinger) {
                 const bbPeriod = 20;
                 const bbStdDev = 2;
@@ -458,7 +519,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 }
             }
 
-            // Volumes
+            // ✅ Volumes
             if (showIndicators.volume) {
                 const volumeSeries = chart.addHistogramSeries({
                     priceFormat: { type: 'volume' },
@@ -473,6 +534,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                 volumeSeries.setData(volumeData);
             }
 
+            // ✅ PRIX ACTUEL
             const lastPrice = formattedData[formattedData.length - 1].close;
             const firstPrice = formattedData[0].close;
             const priceChange = ((lastPrice - firstPrice) / firstPrice) * 100;
@@ -514,6 +576,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
 
     const progress = validatedData.length > 0 ? Math.round((currentStep / validatedData.length) * 100) : 0;
     const currentCandle = displayData[displayData.length - 1] || null;
+    const pairName = `${getFullCurrencyName(baseCurrency)} / ${getFullCurrencyName(targetCurrency)}`;
 
     return (
         <div style={{
@@ -564,12 +627,10 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                                     {getCurrencyPair()}
                                 </div>
                                 <div style={{ fontSize: '10px', color: '#94a3b8' }}>
-                                    {getFullCurrencyName(baseCurrency)} / {getFullCurrencyName(targetCurrency)}
+                                    {pairName}
                                 </div>
                             </div>
                         </div>
-                        
-                        <div style={{ height: '30px', width: '1px', background: '#334155' }} />
                         
                         <div>
                             <h2 style={{ color: '#f8fafc', margin: 0, fontSize: '1.2rem', fontWeight: 'bold' }}>
@@ -591,15 +652,12 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                         padding: '6px 16px',
                         fontSize: '13px',
                         fontWeight: '600',
-                        transition: 'all 0.2s ease'
-                    }}
-                    onMouseEnter={(e) => { e.target.style.background = '#ef4444'; e.target.style.color = 'white'; }}
-                    onMouseLeave={(e) => { e.target.style.background = 'rgba(239,68,68,0.2)'; e.target.style.color = '#ef4444'; }}>
+                    }}>
                         ✕ Fermer
                     </button>
                 </div>
 
-                {/* Stats rapides */}
+                {/* STATS */}
                 <div style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))',
@@ -625,7 +683,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                     )}
                 </div>
 
-                {/* Contrôles */}
+                {/* CONTROLES */}
                 <div style={{
                     display: 'flex',
                     gap: '6px',
@@ -669,7 +727,7 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                     <span style={{ fontSize: '11px', color: '#64748b' }}>{currentStep + 1}/{validatedData.length || 0}</span>
                 </div>
 
-                {/* ✅ BOUTONS INDICATEURS */}
+                {/* BOUTONS INDICATEURS */}
                 <div style={{
                     display: 'flex',
                     gap: '4px',
@@ -678,104 +736,50 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                     borderBottom: '1px solid #334155',
                     flexWrap: 'wrap'
                 }}>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, sma: !prev.sma }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.sma ? '#f59e0b' : '#334155',
-                            color: showIndicators.sma ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.sma ? '🟡' : '⚪'} SMA 20
-                    </button>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, ema: !prev.ema }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.ema ? '#06b6d4' : '#334155',
-                            color: showIndicators.ema ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.ema ? '🔵' : '⚪'} EMA 12
-                    </button>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, rsi: !prev.rsi }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.rsi ? '#8b5cf6' : '#334155',
-                            color: showIndicators.rsi ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.rsi ? '🟣' : '⚪'} RSI 14
-                    </button>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, macd: !prev.macd }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.macd ? '#22c55e' : '#334155',
-                            color: showIndicators.macd ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.macd ? '🟢' : '⚪'} MACD
-                    </button>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, bollinger: !prev.bollinger }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.bollinger ? '#ec489a' : '#334155',
-                            color: showIndicators.bollinger ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.bollinger ? '🩷' : '⚪'} Bollinger
-                    </button>
-                    <button 
-                        onClick={() => setShowIndicators(prev => ({ ...prev, volume: !prev.volume }))} 
-                        style={{
-                            padding: '2px 10px', 
-                            borderRadius: '4px', 
-                            fontSize: '10px', 
-                            fontWeight: 'bold',
-                            background: showIndicators.volume ? '#3b82f6' : '#334155',
-                            color: showIndicators.volume ? '#0f172a' : '#94a3b8',
-                            border: 'none', 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {showIndicators.volume ? '📊' : '⚪'} Volume
-                    </button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, sma: !prev.sma }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.sma ? '#f59e0b' : '#334155',
+                        color: showIndicators.sma ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.sma ? '🟡' : '⚪'} SMA 20</button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, ema: !prev.ema }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.ema ? '#06b6d4' : '#334155',
+                        color: showIndicators.ema ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.ema ? '🔵' : '⚪'} EMA 12</button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, rsi: !prev.rsi }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.rsi ? '#8b5cf6' : '#334155',
+                        color: showIndicators.rsi ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.rsi ? '🟣' : '⚪'} RSI 14</button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, macd: !prev.macd }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.macd ? '#22c55e' : '#334155',
+                        color: showIndicators.macd ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.macd ? '🟢' : '⚪'} MACD</button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, bollinger: !prev.bollinger }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.bollinger ? '#ec489a' : '#334155',
+                        color: showIndicators.bollinger ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.bollinger ? '🩷' : '⚪'} Bollinger</button>
+                    <button onClick={() => setShowIndicators(prev => ({ ...prev, volume: !prev.volume }))} style={{
+                        padding: '2px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold',
+                        background: showIndicators.volume ? '#3b82f6' : '#334155',
+                        color: showIndicators.volume ? '#0f172a' : '#94a3b8',
+                        border: 'none', cursor: 'pointer'
+                    }}>{showIndicators.volume ? '📊' : '⚪'} Volume</button>
                 </div>
 
-                {/* Graphique */}
+                {/* GRAPHIQUE */}
                 <div style={{ flex: 1, padding: '8px 16px', background: '#0f172a', minHeight: 0 }}>
                     <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
                 </div>
 
-                {/* Légende */}
+                {/* LÉGENDE */}
                 <div style={{
                     padding: '4px 24px',
                     borderTop: '1px solid #334155',
@@ -792,31 +796,21 @@ const CandleModal = ({ isOpen, onClose, candleData, baseCurrency = 'EUR', target
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <span style={{ width: '14px', height: '14px', background: '#ef4444', borderRadius: '2px' }} /> Baissier
                     </span>
-                    {showIndicators.sma && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ width: '18px', height: '2px', background: '#f59e0b' }} /> SMA 20
-                        </span>
-                    )}
-                    {showIndicators.ema && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ width: '18px', height: '2px', background: '#06b6d4' }} /> EMA 12
-                        </span>
-                    )}
-                    {showIndicators.rsi && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#8b5cf6' }}>
-                            <span style={{ width: '18px', height: '2px', background: '#8b5cf6' }} /> RSI 14
-                        </span>
-                    )}
-                    {showIndicators.macd && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ width: '18px', height: '2px', background: '#22c55e' }} /> MACD
-                        </span>
-                    )}
-                    {showIndicators.bollinger && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ width: '18px', height: '2px', background: '#ec489a', border: '1px dashed #ec489a' }} /> Bollinger
-                        </span>
-                    )}
+                    {showIndicators.sma && <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: '18px', height: '2px', background: '#f59e0b' }} /> SMA 20
+                    </span>}
+                    {showIndicators.ema && <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: '18px', height: '2px', background: '#06b6d4' }} /> EMA 12
+                    </span>}
+                    {showIndicators.rsi && <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#8b5cf6' }}>
+                        <span style={{ width: '18px', height: '2px', background: '#8b5cf6' }} /> RSI 14
+                    </span>}
+                    {showIndicators.macd && <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: '18px', height: '2px', background: '#22c55e' }} /> MACD
+                    </span>}
+                    {showIndicators.bollinger && <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: '18px', height: '2px', background: '#ec489a' }} /> Bollinger
+                    </span>}
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#64748b' }}>
                         {getCurrencyPair()}
                     </span>

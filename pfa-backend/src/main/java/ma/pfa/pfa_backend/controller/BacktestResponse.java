@@ -1,10 +1,9 @@
-//basketresponse.java
+// src/main/java/ma/pfa/pfa_backend/controller/BacktestResponse.java
 package ma.pfa.pfa_backend.controller;
 
-import java.util.ArrayList;
-import java.util.List;
 import ma.pfa.pfa_backend.engine.Candle;
 import ma.pfa.pfa_backend.engine.Trade;
+import java.util.ArrayList;
 import java.util.List;
 
 public class BacktestResponse {
@@ -22,7 +21,11 @@ public class BacktestResponse {
     private List<Candle> candles;
     private String baseCurrency;
     private String targetCurrency;
+    // ✅ AJOUTER LES CHAMPS
+    private String startDate;
+    private String endDate;
 
+    // ✅ CONSTRUCTEUR AVEC 16 PARAMÈTRES
     public BacktestResponse(
         double totalReturn,
         double maxDrawdown,
@@ -37,7 +40,9 @@ public class BacktestResponse {
         long executionTimeMs,
         List<Candle> candles,
         String baseCurrency,
-        String targetCurrency
+        String targetCurrency,
+        String startDate,
+        String endDate
     ) {
         this.totalReturn = totalReturn;
         this.maxDrawdown = maxDrawdown;
@@ -53,6 +58,8 @@ public class BacktestResponse {
         this.candles = candles;
         this.baseCurrency = baseCurrency;
         this.targetCurrency = targetCurrency;
+        this.startDate = startDate;
+        this.endDate = endDate;
     }
 
     // Getters
@@ -70,4 +77,6 @@ public class BacktestResponse {
     public List<Candle> getCandles() { return candles != null ? candles : new ArrayList<>(); }
     public String getBaseCurrency() { return baseCurrency; }
     public String getTargetCurrency() { return targetCurrency; }
+    public String getStartDate() { return startDate; }
+    public String getEndDate() { return endDate; }
 }
