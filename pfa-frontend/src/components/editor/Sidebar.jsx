@@ -1,5 +1,11 @@
 // src/components/editor/Sidebar.jsx
 import React, { useState, useEffect } from 'react';
+import { 
+    LineChart, Scale, Zap, DoorOpen, 
+    Trash2, Eraser, Save, FolderOpen,
+    Play, Loader2, Workflow,
+    ChevronLeft, ChevronRight
+} from 'lucide-react';
 
 const Sidebar = ({ 
     onAddNode, 
@@ -103,7 +109,7 @@ const Sidebar = ({
     };
 
     // ✅ BOUTON SIDEBAR
-    const SidebarButton = ({ onClick, icon, label, color = '#60a5fa', disabled = false, title = '' }) => (
+    const SidebarButton = ({ onClick, icon: Icon, label, color = '#60a5fa', disabled = false, title = '' }) => (
         <button
             onClick={onClick}
             disabled={disabled}
@@ -157,7 +163,7 @@ const Sidebar = ({
                 backgroundColor: disabled ? 'transparent' : `${color}15`,
                 color: disabled ? '#334155' : color,
             }}>
-                {icon}
+                {Icon && <Icon size={16} />}
             </div>
             {isExpanded && <span>{label}</span>}
         </button>
@@ -211,43 +217,88 @@ const Sidebar = ({
                 }} />
             </div>
 
-            {/* Bouton toggle */}
-            <button
-                onClick={toggleSidebar}
-                style={{
-                    position: 'absolute',
-                    right: '-12px',
-                    top: '20px',
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '12px',
-                    backgroundColor: '#1a1a2e',
-                    border: '1px solid rgba(100, 100, 255, 0.2)',
-                    color: '#94a3b8',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 101,
-                    fontSize: '10px',
-                    transition: 'all 0.3s ease',
-                    boxShadow: '0 0 20px rgba(0,0,0,0.3)',
-                }}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#2d2b55';
-                    e.currentTarget.style.borderColor = '#4c1d95';
-                    e.currentTarget.style.color = 'white';
-                    e.currentTarget.style.boxShadow = '0 0 30px rgba(76, 29, 149, 0.3)';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = '#1a1a2e';
-                    e.currentTarget.style.borderColor = 'rgba(100, 100, 255, 0.2)';
-                    e.currentTarget.style.color = '#94a3b8';
-                    e.currentTarget.style.boxShadow = '0 0 20px rgba(0,0,0,0.3)';
-                }}
-            >
-                {isExpanded ? '◀' : '▶'}
-            </button>
+            {/* ✅ BOUTON TOGGLE - PLUS GRAND ET PLUS VISIBLE */}
+            <div style={{
+                position: 'relative',
+                zIndex: 101,
+                padding: '12px 0 8px 0',
+                display: 'flex',
+                justifyContent: 'center',
+                borderBottom: '1px solid rgba(100, 100, 255, 0.08)',
+                background: 'rgba(0, 0, 0, 0.15)',
+            }}>
+                <button
+                    onClick={toggleSidebar}
+                    style={{
+                        width: isExpanded ? '85%' : '42px',
+                        height: '44px',
+                        borderRadius: '12px',
+                        backgroundColor: '#1a1a2e',
+                        border: '2px solid rgba(124, 58, 237, 0.4)',
+                        color: '#94a3b8',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: isExpanded ? '12px' : '0',
+                        fontSize: isExpanded ? '14px' : '16px',
+                        fontWeight: '600',
+                        transition: 'all 0.3s ease',
+                        boxShadow: '0 0 30px rgba(76, 29, 149, 0.15), inset 0 0 30px rgba(76, 29, 149, 0.05)',
+                        backdropFilter: 'blur(8px)',
+                        background: 'linear-gradient(135deg, #1a1a2e 0%, #2d2b55 100%)',
+                        padding: isExpanded ? '0 16px' : '0',
+                        margin: '0 auto',
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = '#2d2b55';
+                        e.currentTarget.style.borderColor = '#7c3aed';
+                        e.currentTarget.style.color = '#ffffff';
+                        e.currentTarget.style.boxShadow = '0 0 50px rgba(76, 29, 149, 0.4), inset 0 0 30px rgba(76, 29, 149, 0.1)';
+                        e.currentTarget.style.transform = 'scale(1.03)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = '#1a1a2e';
+                        e.currentTarget.style.borderColor = 'rgba(124, 58, 237, 0.4)';
+                        e.currentTarget.style.color = '#94a3b8';
+                        e.currentTarget.style.boxShadow = '0 0 30px rgba(76, 29, 149, 0.15), inset 0 0 30px rgba(76, 29, 149, 0.05)';
+                        e.currentTarget.style.transform = 'scale(1)';
+                    }}
+                    title={isExpanded ? "Réduire la sidebar" : "Agrandir la sidebar"}
+                >
+                    <span style={{
+                        fontSize: '18px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                    }}>
+                        {isExpanded ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+                    </span>
+                    {isExpanded && (
+                        <span style={{
+                            background: 'linear-gradient(135deg, #7c3aed, #a78bfa)',
+                            WebkitBackgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent',
+                            fontWeight: '700',
+                            fontSize: '13px',
+                            letterSpacing: '0.5px',
+                        }}>
+                            MENU
+                        </span>
+                    )}
+                    {isExpanded && (
+                        <span style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            background: '#7c3aed',
+                            boxShadow: '0 0 20px rgba(124, 58, 237, 0.6)',
+                            animation: 'pulse-dot 2s ease-in-out infinite',
+                            display: 'inline-block',
+                        }} />
+                    )}
+                </button>
+            </div>
 
             {/* Logo */}
             <div style={logoStyle}>
@@ -265,7 +316,7 @@ const Sidebar = ({
                                 fontSize: '18px',
                                 boxShadow: '0 0 30px rgba(76, 29, 149, 0.3)',
                             }}>
-                                📈
+                                <Workflow size={18} color="white" />
                             </div>
                             <div>
                                 <div style={{ color: '#f8fafc', fontSize: '16px', fontWeight: 'bold' }}>
@@ -290,7 +341,7 @@ const Sidebar = ({
                         margin: '0 auto',
                         boxShadow: '0 0 30px rgba(76, 29, 149, 0.3)',
                     }}>
-                        📈
+                        <Workflow size={18} color="white" />
                     </div>
                 )}
             </div>
@@ -304,29 +355,29 @@ const Sidebar = ({
                 zIndex: 1,
             }}>
                 {/* BLOCS */}
-                {isExpanded && <div style={sectionTitleStyle}>📦 BLOCS</div>}
+                {isExpanded && <div style={sectionTitleStyle}> BLOCS</div>}
                 
                 <SidebarButton
                     onClick={() => onAddNode('indicator')}
-                    icon="📊"
+                    icon={LineChart}
                     label="Indicateur"
                     color="#3b82f6"
                 />
                 <SidebarButton
                     onClick={() => onAddNode('condition')}
-                    icon="⚖️"
+                    icon={Scale}
                     label="Condition"
                     color="#10b981"
                 />
                 <SidebarButton
                     onClick={() => onAddNode('action')}
-                    icon="⚡"
+                    icon={Zap}
                     label="Action"
                     color="#ef4444"
                 />
                 <SidebarButton
                     onClick={() => onAddNode('exit')}
-                    icon="🚪"
+                    icon={DoorOpen}
                     label="Sortie (SL/TP)"
                     color="#8b5cf6"
                 />
@@ -334,11 +385,11 @@ const Sidebar = ({
                 <Divider />
 
                 {/* ACTIONS */}
-                {isExpanded && <div style={sectionTitleStyle}>🛠️ ACTIONS</div>}
+                {isExpanded && <div style={sectionTitleStyle}> ACTIONS</div>}
                 
                 <SidebarButton
                     onClick={onDelete}
-                    icon="🗑️"
+                    icon={Trash2}
                     label="Supprimer"
                     color="#ef4444"
                     disabled={!selectedNode}
@@ -346,13 +397,13 @@ const Sidebar = ({
                 />
                 <SidebarButton
                     onClick={onClear}
-                    icon="🧹"
+                    icon={Eraser}
                     label="Effacer tout"
                     color="#64748b"
                 />
                 <SidebarButton
                     onClick={onExport}
-                    icon="💾"
+                    icon={Save}
                     label="Exporter JSON"
                     color="#8b5cf6"
                 />
@@ -404,7 +455,7 @@ const Sidebar = ({
                         backgroundColor: '#f59e0b15',
                         color: '#f59e0b',
                     }}>
-                        📂
+                        <FolderOpen size={16} />
                     </div>
                     {isExpanded && <span>Importer JSON</span>}
                     {/* ✅ INPUT FONCTIONNEL AVEC onImport */}
@@ -432,11 +483,11 @@ const Sidebar = ({
                 <Divider />
 
                 {/* BACKTEST */}
-                {isExpanded && <div style={sectionTitleStyle}>🚀 BACKTEST</div>}
+                {isExpanded && <div style={sectionTitleStyle}> BACKTEST</div>}
                 
                 <SidebarButton
                     onClick={onRunBacktest}
-                    icon={isLoading ? "⏳" : "▶"}
+                    icon={isLoading ? Loader2 : Play}
                     label={isLoading ? "Exécution..." : "Lancer"}
                     color="#4c1d95"
                     disabled={isLoading}
@@ -473,6 +524,11 @@ const Sidebar = ({
                         10% { opacity: 1; }
                         90% { opacity: 1; }
                         100% { transform: rotate(-45deg) translateX(-150px); opacity: 0; }
+                    }
+
+                    @keyframes pulse-dot {
+                        0%, 100% { opacity: 0.4; transform: scale(0.8); }
+                        50% { opacity: 1; transform: scale(1.2); }
                     }
                 `}
             </style>

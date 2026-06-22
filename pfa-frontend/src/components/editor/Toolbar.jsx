@@ -1,5 +1,11 @@
 // src/components/editor/Toolbar.jsx
 import React, { useState, useEffect } from 'react';
+import { 
+    Settings, 
+    CandlestickChart,
+    Circle,
+    Sparkles
+} from 'lucide-react';
 
 const Toolbar = ({ 
     onShowCandles,
@@ -64,7 +70,7 @@ const Toolbar = ({
         zIndex: 0,
     };
 
-    const ToolButton = ({ onClick, icon, label, color = '#60a5fa', disabled = false }) => (
+    const ToolButton = ({ onClick, icon: Icon, label, color = '#60a5fa', disabled = false }) => (
         <button
             onClick={onClick}
             disabled={disabled}
@@ -105,7 +111,7 @@ const Toolbar = ({
                 }
             }}
         >
-            <span style={{ fontSize: '16px' }}>{icon}</span>
+            {Icon && <Icon size={16} />}
             {label}
         </button>
     );
@@ -200,14 +206,14 @@ const Toolbar = ({
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
                 <ToolButton
                     onClick={onConfigurer}
-                    icon="⚙️"
+                    icon={Settings}
                     label="Configurer"
                     color="#f59e0b"
                 />
                 
                 <ToolButton
                     onClick={onShowCandles}
-                    icon="📈"
+                    icon={CandlestickChart}
                     label="Voir bougies"
                     color="#06b6d4"
                     disabled={!candleData?.length}

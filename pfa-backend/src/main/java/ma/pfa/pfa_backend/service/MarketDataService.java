@@ -2,15 +2,18 @@
 package ma.pfa.pfa_backend.service;
 
 import ma.pfa.pfa_backend.engine.Candle;
+import ma.pfa.pfa_backend.engine.DataLoader;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.time.temporal.ChronoUnit;
+import java.util.stream.Collectors;
 
 @Service
 public class MarketDataService {
@@ -34,7 +37,11 @@ public class MarketDataService {
     }
 
     /**
-     * Récupère les données historiques - PRIORITÉ À ALPHA VANTAGE
+     * Récupère les données historiques - ORDRE DE PRIORITÉ :
+     * 1. Alpha Vantage (API)
+     * 2. Fichier CSV
+     * 3. CurrencyAPI
+     * 4. Fallback (données simulées)
      */
     public List<Candle> getHistoricalData(String base, String target, String startDate, String endDate) {
         System.out.println("========================================");
@@ -55,7 +62,19 @@ public class MarketDataService {
             System.err.println("⚠️ Alpha Vantage: " + e.getMessage());
         }
         
-        // ✅ 2. ESSAYER CURRENCYAPI
+        // ✅ 2. ESSAYER LE CSV
+        try {
+            System.out.println("📂 Tentative CSV...");
+            List<Candle> csvCandles = loadFromCSV(base, target, startDate, endDate);
+            if (!csvCandles.isEmpty()) {
+                System.out.println("✅ " + csvCandles.size() + " bougies depuis CSV");
+                return csvCandles;
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ CSV: " + e.getMessage());
+        }
+        
+        // ✅ 3. ESSAYER CURRENCYAPI
         try {
             System.out.println("📡 Tentative CurrencyAPI...");
             List<Candle> currencyCandles = fetchCurrencyApi(base, target, startDate, endDate);
@@ -67,9 +86,62 @@ public class MarketDataService {
             System.err.println("⚠️ CurrencyAPI: " + e.getMessage());
         }
         
-        // ✅ 3. FALLBACK SIMULÉ
+        // ✅ 4. FALLBACK SIMULÉ
         System.out.println("⚠️ Fallback: données simulées");
         return generateFallbackCandles(base, target, startDate, endDate);
+    }
+
+    /**
+     * Charge les données depuis un fichier CSV
+     */
+    private List<Candle> loadFromCSV(String base, String target, String startDate, String endDate) {
+        try {
+            String csvFileName = base + target + ".csv";  // Ex: EURUSD.csv
+            System.out.println("📂 Lecture du fichier: " + csvFileName);
+            
+            InputStream inputStream = getClass().getClassLoader().getResourceAsStream(csvFileName);
+            if (inputStream == null) {
+                System.err.println("❌ Fichier non trouvé: " + csvFileName);
+                return new ArrayList<>();
+            }
+            
+            // Utiliser DataLoader pour lire le CSV
+            List<Candle> allCandles = DataLoader.loadFromCSV(inputStream);
+            if (allCandles.isEmpty()) {
+                System.err.println("❌ Fichier CSV vide: " + csvFileName);
+                return new ArrayList<>();
+            }
+            
+            // Filtrer par date
+            List<Candle> filtered = filterByDate(allCandles, startDate, endDate);
+            
+            if (!filtered.isEmpty()) {
+                System.out.println("📊 CSV: " + filtered.size() + " bougies");
+                System.out.println("   📅 " + filtered.get(0).getTimestamp() + " → " + 
+                                   filtered.get(filtered.size()-1).getTimestamp());
+            }
+            
+            return filtered;
+            
+        } catch (Exception e) {
+            System.err.println("❌ Erreur lecture CSV: " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Filtre les bougies par date
+     */
+    private List<Candle> filterByDate(List<Candle> candles, String startDate, String endDate) {
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
+        
+        return candles.stream()
+            .filter(c -> {
+                LocalDate date = LocalDate.parse(c.getTimestamp());
+                return !date.isBefore(start) && !date.isAfter(end);
+            })
+            .collect(Collectors.toList());
     }
 
     /**
@@ -96,7 +168,6 @@ public class MarketDataService {
             
             JsonNode root = objectMapper.readTree(response);
             
-            // ✅ VÉRIFIER LES ERREURS
             if (root.has("Error Message")) {
                 System.err.println("❌ Alpha Vantage erreur: " + root.get("Error Message").asText());
                 return candles;
@@ -110,11 +181,12 @@ public class MarketDataService {
             JsonNode timeSeries = root.get("Time Series FX (Daily)");
             if (timeSeries == null) {
                 System.err.println("❌ Pas de données pour " + base + "/" + target);
-                System.err.println("   Réponse: " + response.substring(0, Math.min(200, response.length())));
+                if (response.length() > 0) {
+                    System.err.println("   Réponse: " + response.substring(0, Math.min(200, response.length())));
+                }
                 return candles;
             }
             
-            // ✅ PARCOURIR LES DONNÉES
             LocalDate start = LocalDate.parse(startDate);
             LocalDate end = LocalDate.parse(endDate);
             
@@ -137,7 +209,6 @@ public class MarketDataService {
                 candles.add(new Candle(dateStr, open, high, low, close, 0));
             }
             
-            // ✅ TRIER PAR DATE
             candles.sort((a, b) -> a.getTimestamp().compareTo(b.getTimestamp()));
             
             if (!candles.isEmpty()) {

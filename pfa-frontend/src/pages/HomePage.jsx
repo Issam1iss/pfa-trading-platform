@@ -1,17 +1,53 @@
 // src/pages/HomePage.jsx
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';  // ← AJOUTER
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Rocket, LineChart, Target, Zap } from 'lucide-react';
 
-const HomePage = () => {  // ← SUPPRIMER onEnterWorkspace
+const HomePage = () => {
     const [stars, setStars] = useState([]);
     const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-    const navigate = useNavigate();  // ← AJOUTER
+    const [isScrolledIntoView, setIsScrolledIntoView] = useState(false);
+    const [showVideos, setShowVideos] = useState(false);
+    
+    const navigate = useNavigate();
+    const videoSectionRef = useRef(null);
+    const videoRefs = useRef([]);
+
+    // VIDEOS LOCALES
+    const tradingVideos = [
+        {
+            src: "/videos/trading-chart.mp4",
+            title: " Analyse Technique",
+            description: "Visualisez les tendances du marché en temps réel",
+            textPosition: "left"
+        },
+        {
+            src: "/videos/trader-analysis2.mp4",
+            title: " Marchés Financiers",
+            description: "Analysez les données et prenez des décisions éclairées",
+            textPosition: "right"
+        },
+        {
+            src: "/videos/algorithm-trading2.mp4",
+            title: " Algorithmes",
+            description: "Automatisez vos stratégies de trading",
+            textPosition: "right"
+        }
+    ];
+
+    // ✅ CARACTÉRISTIQUES - CORRECTEMENT DÉFINIES
+    const features = [
+        { icon: Rocket, title: "No-Code", desc: "Créez sans coder" },
+        { icon: LineChart, title: "Backtest", desc: "Testez en temps réel" },
+        { icon: Target, title: "Précision", desc: "Optimisez vos gains" },
+        { icon: Zap, title: "Rapide", desc: "Exécution instantanée" }
+    ];
 
     // Génération des étoiles
     useEffect(() => {
         const generateStars = () => {
             const newStars = [];
-            for (let i = 0; i < 120; i++) {
+            for (let i = 0; i < 150; i++) {
                 newStars.push({
                     id: i,
                     x: Math.random() * 100,
@@ -27,7 +63,7 @@ const HomePage = () => {  // ← SUPPRIMER onEnterWorkspace
         generateStars();
     }, []);
 
-    // Suivi de la souris pour l'effet de parallaxe
+    // Suivi de la souris
     useEffect(() => {
         const handleMouseMove = (e) => {
             const x = (e.clientX / window.innerWidth - 0.5) * 20;
@@ -38,12 +74,63 @@ const HomePage = () => {  // ← SUPPRIMER onEnterWorkspace
         return () => window.removeEventListener('mousemove', handleMouseMove);
     }, []);
 
-    const containerStyle = {
+    // Détection du scroll
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsScrolledIntoView(true);
+                    setTimeout(() => setShowVideos(true), 300);
+                }
+            },
+            { threshold: 0.1 }
+        );
+
+        if (videoSectionRef.current) {
+            observer.observe(videoSectionRef.current);
+        }
+
+        return () => {
+            if (videoSectionRef.current) observer.unobserve(videoSectionRef.current);
+        };
+    }, []);
+
+    // Lecture automatique des vidéos
+    useEffect(() => {
+        if (showVideos) {
+            videoRefs.current.forEach((video, index) => {
+                if (video) {
+                    setTimeout(() => {
+                        video.play().catch(() => {});
+                    }, index * 300);
+                }
+            });
+        }
+    }, [showVideos]);
+
+    const handleButtonClick = () => {
+        navigate('/login');
+    };
+
+    const scrollToVideos = () => {
+        if (videoSectionRef.current) {
+            videoSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    };
+
+    // --- STYLES ---
+    const mainWrapperStyle = {
         position: 'relative',
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: '100%',
+        height: '100vh',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        scrollBehavior: 'smooth',
+    };
+
+    const backgroundStyle = {
+        position: 'fixed',
+        top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: '#0a0a1a',
         backgroundImage: `
             radial-gradient(ellipse at 30% 20%, rgba(76, 29, 149, 0.25) 0%, transparent 60%),
@@ -51,381 +138,375 @@ const HomePage = () => {  // ← SUPPRIMER onEnterWorkspace
             radial-gradient(ellipse at 50% 50%, rgba(15, 23, 42, 0.5) 0%, transparent 80%),
             linear-gradient(180deg, #0a0a1a 0%, #0f0a2a 40%, #1a0a2e 70%, #0a0a1a 100%)
         `,
-        overflow: 'hidden',
+        zIndex: -1,
+    };
+
+    const heroSectionStyle = {
+        position: 'relative',
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
         padding: '20px',
     };
 
-    const starsContainerStyle = {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        pointerEvents: 'none',
-        overflow: 'hidden',
-        zIndex: 0,
-    };
-
-    // ANNEAU LUMINEUX ORBITAL
     const GlowRing = () => (
         <div style={{
-            position: 'absolute',
-            width: '600px',
-            height: '600px',
-            borderRadius: '50%',
-            border: '1px solid rgba(76, 29, 149, 0.08)',
-            top: '50%',
-            left: '50%',
+            position: 'absolute', width: '600px', height: '600px', borderRadius: '50%',
+            border: '1px solid rgba(76, 29, 149, 0.08)', top: '50%', left: '50%',
             transform: `translate(-50%, -50%) rotate(${mousePosition.x * 0.5}deg)`,
-            animation: 'spin 40s linear infinite',
-            pointerEvents: 'none',
-            zIndex: 0,
+            animation: 'spin 40s linear infinite', pointerEvents: 'none', zIndex: 0,
         }}>
             <div style={{
-                position: 'absolute',
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: '#7c3aed',
-                top: '0',
-                left: '50%',
-                transform: 'translateX(-50%)',
+                position: 'absolute', width: '8px', height: '8px', borderRadius: '50%',
+                backgroundColor: '#7c3aed', top: '0', left: '50%', transform: 'translateX(-50%)',
                 boxShadow: '0 0 30px rgba(124, 58, 237, 0.6)',
-            }} />
-            <div style={{
-                position: 'absolute',
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                backgroundColor: '#06b6d4',
-                bottom: '0',
-                left: '30%',
-                boxShadow: '0 0 20px rgba(6, 182, 212, 0.4)',
-            }} />
-            <div style={{
-                position: 'absolute',
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                backgroundColor: '#f59e0b',
-                right: '10%',
-                top: '40%',
-                boxShadow: '0 0 20px rgba(245, 158, 11, 0.4)',
-            }} />
-        </div>
-    );
-
-    // DEUXIÈME ANNEAU
-    const GlowRing2 = () => (
-        <div style={{
-            position: 'absolute',
-            width: '400px',
-            height: '400px',
-            borderRadius: '50%',
-            border: '1px solid rgba(6, 182, 212, 0.05)',
-            top: '50%',
-            left: '50%',
-            transform: `translate(-50%, -50%) rotate(${-mousePosition.x * 0.3}deg)`,
-            animation: 'spin 30s linear infinite reverse',
-            pointerEvents: 'none',
-            zIndex: 0,
-        }}>
-            <div style={{
-                position: 'absolute',
-                width: '4px',
-                height: '4px',
-                borderRadius: '50%',
-                backgroundColor: '#60a5fa',
-                right: '0',
-                top: '40%',
-                boxShadow: '0 0 15px rgba(96, 165, 250, 0.4)',
             }} />
         </div>
     );
 
     return (
-        <div style={containerStyle}>
-            {/* ÉTOILES */}
-            <div style={starsContainerStyle}>
+        <div style={mainWrapperStyle}>
+            {/* FOND SPATIAL FIXE */}
+            <div style={backgroundStyle}>
                 {stars.map((star) => (
                     <div
                         key={star.id}
                         style={{
-                            position: 'absolute',
-                            left: `${star.x}%`,
-                            top: `${star.y}%`,
-                            width: `${star.size}px`,
-                            height: `${star.size}px`,
-                            borderRadius: '50%',
-                            backgroundColor: 'white',
-                            opacity: star.opacity,
+                            position: 'absolute', left: `${star.x}%`, top: `${star.y}%`,
+                            width: `${star.size}px`, height: `${star.size}px`, borderRadius: '50%',
+                            backgroundColor: 'white', opacity: star.opacity,
                             animation: `twinkle ${star.duration}s ease-in-out ${star.delay}s infinite`,
                             boxShadow: `0 0 ${star.size * 2}px rgba(255,255,255,${star.opacity * 0.3})`,
                         }}
                     />
                 ))}
-                <div style={{
-                    position: 'absolute',
-                    top: '10%',
-                    right: '20%',
-                    width: '120px',
-                    height: '2px',
-                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent)',
-                    transform: 'rotate(-35deg)',
-                    animation: 'shooting 5s infinite',
-                    animationDelay: '2s',
-                    opacity: 0,
-                    zIndex: 0,
-                }} />
-                <div style={{
-                    position: 'absolute',
-                    top: '30%',
-                    right: '50%',
-                    width: '80px',
-                    height: '2px',
-                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)',
-                    transform: 'rotate(-50deg)',
-                    animation: 'shooting 7s infinite',
-                    animationDelay: '4s',
-                    opacity: 0,
-                    zIndex: 0,
-                }} />
-                <div style={{
-                    position: 'absolute',
-                    bottom: '20%',
-                    right: '30%',
-                    width: '100px',
-                    height: '2px',
-                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent)',
-                    transform: 'rotate(-25deg)',
-                    animation: 'shooting 6s infinite',
-                    animationDelay: '6s',
-                    opacity: 0,
-                    zIndex: 0,
-                }} />
             </div>
 
-            {/* ANNEAUX ORBITAUX */}
-            <GlowRing />
-            <GlowRing2 />
+            {/* SECTION HÉROS */}
+            <div style={heroSectionStyle}>
+                <GlowRing />
 
-            {/* CONTENU PRINCIPAL */}
-            <div style={{
-                position: 'relative',
-                zIndex: 1,
-                textAlign: 'center',
-                maxWidth: '800px',
-                transform: `translate(${mousePosition.x * 0.1}px, ${mousePosition.y * 0.1}px)`,
-                transition: 'transform 0.1s ease-out',
-            }}>
-                {/* BADGE */}
                 <div style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '8px 24px',
-                    borderRadius: '30px',
-                    background: 'rgba(76, 29, 149, 0.15)',
-                    border: '1px solid rgba(76, 29, 149, 0.2)',
-                    backdropFilter: 'blur(10px)',
-                    marginBottom: '30px',
+                    position: 'relative', zIndex: 1, textAlign: 'center', maxWidth: '800px',
+                    transform: `translate(${mousePosition.x * 0.1}px, ${mousePosition.y * 0.1}px)`,
+                    transition: 'transform 0.1s ease-out',
                 }}>
-                    <span style={{
-                        display: 'inline-block',
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        backgroundColor: '#22c55e',
-                        animation: 'pulse 2s infinite',
-                        boxShadow: '0 0 20px rgba(34, 197, 94, 0.4)',
-                    }} />
-                    <span style={{
-                        fontSize: '12px',
-                        color: '#94a3b8',
-                        fontWeight: '500',
-                        letterSpacing: '1px',
-                        textTransform: 'uppercase',
+                    <div style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '8px 24px',
+                        borderRadius: '30px', background: 'rgba(76, 29, 149, 0.15)',
+                        border: '1px solid rgba(76, 29, 149, 0.2)', backdropFilter: 'blur(10px)', marginBottom: '30px',
                     }}>
-                        Système en ligne • No-Code Trading
-                    </span>
+                        <span style={{
+                            display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%',
+                            backgroundColor: '#22c55e', animation: 'pulse 2s infinite',
+                            boxShadow: '0 0 20px rgba(34, 197, 94, 0.4)',
+                        }} />
+                        <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '500', letterSpacing: '1px' }}>
+                            Système en ligne • No-Code Trading
+                        </span>
+                    </div>
+
+                    <h1 style={{
+                        fontSize: '72px', fontWeight: '800', color: '#f8fafc', marginBottom: '12px',
+                        fontFamily: 'Inter, system-ui, sans-serif', lineHeight: '1.1',
+                        textShadow: '0 0 60px rgba(76, 29, 149, 0.2)', letterSpacing: '-2px',
+                    }}>
+                        <span style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #94a3b8 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                            Hello
+                        </span>
+                        <span style={{ background: 'linear-gradient(135deg, #7c3aed, #60a5fa, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', marginLeft: '12px' }}>
+                            Trader
+                        </span>
+                    </h1>
+
+                    <p style={{ fontSize: '20px', color: '#94a3b8', marginBottom: '40px' }}>
+                        No-Code Trading Strategy Builder
+                    </p>
+
+                    <div 
+                        onClick={scrollToVideos}
+                        style={{ 
+                            marginTop: '20px', 
+                            animation: 'bounce 2s infinite', 
+                            color: '#64748b', 
+                            fontSize: '32px', 
+                            cursor: 'pointer',
+                            display: 'inline-block'
+                        }}
+                    >
+                        ↓
+                    </div>
                 </div>
+            </div>
 
-                {/* TITRE PRINCIPAL */}
-                <h1 style={{
-                    fontSize: '72px',
-                    fontWeight: '800',
-                    color: '#f8fafc',
-                    marginBottom: '12px',
-                    fontFamily: 'Inter, system-ui, sans-serif',
-                    lineHeight: '1.1',
-                    textShadow: '0 0 60px rgba(76, 29, 149, 0.2)',
-                    letterSpacing: '-2px',
-                }}>
-                    <span style={{
-                        background: 'linear-gradient(135deg, #f8fafc 0%, #94a3b8 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                    }}>
-                        Hello
-                    </span>
-                    <span style={{
-                        background: 'linear-gradient(135deg, #7c3aed, #60a5fa, #06b6d4)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        marginLeft: '12px',
-                    }}>
-                        Trader
-                    </span>
-                </h1>
-
-                {/* SOUS-TITRE */}
-                <p style={{
-                    fontSize: '20px',
-                    color: '#94a3b8',
-                    marginBottom: '40px',
-                    fontWeight: '400',
-                    letterSpacing: '0.5px',
-                    maxWidth: '600px',
-                    marginLeft: 'auto',
-                    marginRight: 'auto',
-                }}>
-                    No-Code Trading Strategy Builder
-                </p>
-
-                {/* ✅ BOUTON VERS L'ESPACE DE TRAVAIL AVEC NAVIGATE */}
-                <button
-                    onClick={() => navigate('/workspace')}
-                    style={{
-                        position: 'relative',
-                        padding: '16px 48px',
-                        background: 'linear-gradient(135deg, #4c1d95, #7c3aed)',
-                        border: 'none',
-                        borderRadius: '16px',
-                        color: 'white',
-                        fontSize: '18px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        boxShadow: '0 4px 40px rgba(76, 29, 149, 0.4)',
-                        transition: 'all 0.4s ease',
-                        overflow: 'hidden',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateY(-3px) scale(1.02)';
-                        e.currentTarget.style.boxShadow = '0 8px 60px rgba(76, 29, 149, 0.6)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'translateY(0) scale(1)';
-                        e.currentTarget.style.boxShadow = '0 4px 40px rgba(76, 29, 149, 0.4)';
-                    }}
-                >
-                    <span style={{
-                        position: 'absolute',
-                        top: '-50%',
-                        left: '-50%',
-                        width: '200%',
-                        height: '200%',
-                        background: 'radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%)',
-                        transform: 'scale(0)',
-                        transition: 'transform 0.6s ease',
-                        pointerEvents: 'none',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(0)';
-                    }} />
-                    
-                    <span style={{ fontSize: '20px' }}>🚀</span>
-                    Entrer dans l'espace de travail
-                    <span style={{
-                        fontSize: '14px',
-                        opacity: 0.6,
-                    }}>
-                        →
-                    </span>
-                </button>
-
-                {/* STATS EN BAS */}
-                <div style={{
+            {/* SECTION VIDEOS */}
+            <div 
+                ref={videoSectionRef}
+                style={{
+                    position: 'relative',
+                    minHeight: '100vh',
                     display: 'flex',
-                    gap: '40px',
-                    justifyContent: 'center',
-                    marginTop: '60px',
-                    flexWrap: 'wrap',
+                    flexDirection: 'column',
+                    zIndex: 1,
+                    padding: '20px 0',
+                }}
+            >
+                {/* TITRE DE LA SECTION */}
+                <div style={{
+                    padding: '40px 20px 40px 20px',
+                    textAlign: 'center',
+                    opacity: isScrolledIntoView ? 1 : 0,
+                    transform: isScrolledIntoView ? 'translateY(0)' : 'translateY(30px)',
+                    transition: 'all 1s ease-out'
                 }}>
-                    <div style={{
-                        textAlign: 'center',
-                        background: 'rgba(255,255,255,0.02)',
-                        padding: '12px 24px',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255,255,255,0.03)',
-                        backdropFilter: 'blur(4px)',
+                    <h2 style={{
+                        fontSize: '48px', color: 'white', fontFamily: 'Inter, system-ui, sans-serif',
                     }}>
-                        <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#60a5fa' }}>160+</div>
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>Devises supportées</div>
-                    </div>
-                    <div style={{
-                        textAlign: 'center',
-                        background: 'rgba(255,255,255,0.02)',
-                        padding: '12px 24px',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255,255,255,0.03)',
-                        backdropFilter: 'blur(4px)',
-                    }}>
-                        <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#22c55e' }}>25+</div>
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>Années d'historique</div>
-                    </div>
-                    <div style={{
-                        textAlign: 'center',
-                        background: 'rgba(255,255,255,0.02)',
-                        padding: '12px 24px',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255,255,255,0.03)',
-                        backdropFilter: 'blur(4px)',
-                    }}>
-                        <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#8b5cf6' }}>5+</div>
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>Indicateurs techniques</div>
-                    </div>
+                        Analysez. <span style={{ color: '#06b6d4' }}>Testez.</span> <span style={{ color: '#22c55e' }}>Gagnez.</span>
+                    </h2>
+                    <p style={{ color: '#94a3b8', fontSize: '18px' }}>
+                        Des outils puissants pour optimiser vos stratégies de trading
+                    </p>
                 </div>
 
-                {/* VERSION */}
+                {/* VIDEOS */}
+                {tradingVideos.map((video, index) => {
+                    const isLeft = video.textPosition === 'left';
+                    
+                    return (
+                        <div
+                            key={index}
+                            style={{
+                                position: 'relative',
+                                width: '85%',
+                                maxWidth: '1200px',
+                                height: '55vh',
+                                minHeight: '350px',
+                                margin: '40px auto',
+                                borderRadius: '20px',
+                                overflow: 'hidden',
+                                opacity: isScrolledIntoView ? 1 : 0,
+                                transform: isScrolledIntoView ? 'translateY(0) scale(1)' : 'translateY(50px) scale(0.97)',
+                                transition: `all 1s cubic-bezier(0.17, 0.55, 0.55, 1) ${index * 0.15}s`,
+                                boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                                border: '1px solid rgba(255,255,255,0.05)',
+                            }}
+                        >
+                            <video
+                                ref={el => videoRefs.current[index] = el}
+                                src={video.src}
+                                style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    filter: showVideos ? 'grayscale(0%) brightness(1.05)' : 'grayscale(100%) brightness(0.3)',
+                                    transition: 'all 1.5s ease-in-out',
+                                }}
+                                muted
+                                loop
+                                playsInline
+                                controls={false}
+                                onMouseEnter={(e) => {
+                                    e.target.play();
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.target.pause();
+                                }}
+                            />
+
+                            <div style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: isLeft ? 'flex-start' : 'flex-end',
+                                padding: '40px 60px',
+                                background: 'linear-gradient(90deg, rgba(0,0,0,0.4) 0%, transparent 100%)',
+                                opacity: showVideos ? 1 : 0,
+                                transition: `all 1s ease-out ${index * 0.15 + 0.5}s`,
+                            }}>
+                                <div style={{
+                                    maxWidth: '400px',
+                                    background: 'rgba(0, 0, 0, 0.6)',
+                                    backdropFilter: 'blur(10px)',
+                                    padding: '28px 36px',
+                                    borderRadius: '16px',
+                                    border: '1px solid rgba(255, 255, 255, 0.05)',
+                                    textAlign: isLeft ? 'left' : 'right',
+                                }}>
+                                    <div style={{
+                                        fontSize: '32px',
+                                        fontWeight: '700',
+                                        color: '#f8fafc',
+                                        marginBottom: '10px',
+                                        textShadow: '0 2px 20px rgba(0,0,0,0.5)',
+                                    }}>
+                                        {video.title}
+                                    </div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        color: '#cbd5e1',
+                                        textShadow: '0 2px 10px rgba(0,0,0,0.5)',
+                                        lineHeight: '1.6',
+                                    }}>
+                                        {video.description}
+                                    </div>
+                                    <div style={{
+                                        marginTop: '16px',
+                                        width: '100%',
+                                        height: '3px',
+                                        background: 'rgba(255,255,255,0.1)',
+                                        borderRadius: '2px',
+                                        overflow: 'hidden',
+                                    }}>
+                                        <div style={{
+                                            width: showVideos ? '100%' : '0%',
+                                            height: '100%',
+                                            background: 'linear-gradient(90deg, #4c1d95, #7c3aed, #06b6d4)',
+                                            transition: `width 2s ease ${index * 0.3 + 0.5}s`,
+                                            borderRadius: '2px',
+                                        }} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style={{
+                                position: 'absolute',
+                                bottom: '20px',
+                                right: isLeft ? '30px' : 'auto',
+                                left: isLeft ? 'auto' : '30px',
+                                zIndex: 3,
+                                fontSize: '13px',
+                                color: 'rgba(255,255,255,0.3)',
+                                fontFamily: 'Inter, system-ui, sans-serif',
+                                letterSpacing: '2px',
+                                background: 'rgba(0,0,0,0.4)',
+                                padding: '4px 14px',
+                                borderRadius: '20px',
+                                backdropFilter: 'blur(4px)',
+                            }}>
+                                {String(index + 1).padStart(2, '0')} / {String(tradingVideos.length).padStart(2, '0')}
+                            </div>
+                        </div>
+                    );
+                })}
+
+                {/* ✅ FEATURES - CORRIGÉ AVEC LES ICÔNES LUCIDE */}
                 <div style={{
-                    marginTop: '40px',
-                    fontSize: '11px',
-                    color: '#334155',
-                    letterSpacing: '1px',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: '16px',
+                    maxWidth: '900px',
+                    width: '100%',
+                    margin: '40px auto',
+                    padding: '0 20px',
                 }}>
-                    ✦ v2.0 • Backtest Engine ✦
+                    {features.map((feature, index) => (
+                        <div
+                            key={index}
+                            style={{
+                                background: 'rgba(255, 255, 255, 0.03)',
+                                borderRadius: '16px',
+                                padding: '20px',
+                                textAlign: 'center',
+                                border: '1px solid rgba(255, 255, 255, 0.05)',
+                                opacity: isScrolledIntoView ? 1 : 0,
+                                transform: isScrolledIntoView ? 'translateY(0)' : 'translateY(30px)',
+                                transition: `all 0.8s ease-out ${0.8 + index * 0.1}s`,
+                            }}
+                        >
+                            {/* ✅ ICI ON REND LE COMPOSANT ICÔNE CORRECTEMENT */}
+                            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+                                <feature.icon size={32} color="#7c3aed" strokeWidth={1.5} />
+                            </div>
+                            <h3 style={{ color: '#f8fafc', fontSize: '16px', marginBottom: '4px' }}>{feature.title}</h3>
+                            <p style={{ color: '#64748b', fontSize: '13px' }}>{feature.desc}</p>
+                        </div>
+                    ))}
+                </div>
+
+                {/* BOUTON */}
+                <div style={{
+                    textAlign: 'center',
+                    padding: '40px 20px 20px 20px',
+                    opacity: isScrolledIntoView ? 1 : 0,
+                    transform: isScrolledIntoView ? 'translateY(0)' : 'translateY(30px)',
+                    transition: 'all 0.8s ease-out 1.1s',
+                }}>
+                    <button
+                        onClick={handleButtonClick}
+                        style={{
+                            position: 'relative',
+                            padding: '16px 48px',
+                            background: 'linear-gradient(135deg, #4c1d95, #7c3aed)',
+                            border: 'none',
+                            borderRadius: '16px',
+                            color: 'white',
+                            fontSize: '18px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            boxShadow: '0 4px 40px rgba(76, 29, 149, 0.4)',
+                            transition: 'all 0.4s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-3px) scale(1.02)';
+                            e.currentTarget.style.boxShadow = '0 8px 60px rgba(76, 29, 149, 0.6)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0) scale(1)';
+                            e.currentTarget.style.boxShadow = '0 4px 40px rgba(76, 29, 149, 0.4)';
+                        }}
+                    >
+                        Êtes-vous prêt pour l'aventure ?
+                    </button>
+                </div>
+
+                {/* BLOC VERSION */}
+                <div style={{
+                    padding: '20px 32px',
+                    margin: '0 auto 40px auto',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(100, 100, 255, 0.1)',
+                    background: 'rgba(15, 23, 42, 0.5)',
+                    backdropFilter: 'blur(10px)',
+                    opacity: isScrolledIntoView ? 1 : 0,
+                    transform: isScrolledIntoView ? 'translateY(0)' : 'translateY(20px)',
+                    transition: 'all 0.8s ease-out 1.3s',
+                    textAlign: 'center',
+                }}>
+                    <span style={{ 
+                        fontSize: '16px', 
+                        color: '#64748b', 
+                        letterSpacing: '1px',
+                        fontFamily: 'Inter, system-ui, sans-serif',
+                    }}>
+                        ✦ v2.0 • Backtest Engine ✦
+                    </span>
                 </div>
             </div>
 
             {/* STYLES CSS */}
             <style>
                 {`
-                    @keyframes twinkle {
-                        0%, 100% { opacity: 0.2; transform: scale(0.8); }
-                        50% { opacity: 1; transform: scale(1.2); }
-                    }
+                    @keyframes twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+                    @keyframes spin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+                    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(0.8); } }
+                    @keyframes bounce { 0%, 20%, 50%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-15px); } 60% { transform: translateY(-7px); } }
                     
-                    @keyframes shooting {
-                        0% { transform: rotate(-35deg) translateX(0); opacity: 0; }
-                        10% { opacity: 1; }
-                        90% { opacity: 1; }
-                        100% { transform: rotate(-35deg) translateX(-300px); opacity: 0; }
-                    }
+                    div::-webkit-scrollbar { width: 8px; }
+                    div::-webkit-scrollbar-track { background: transparent; }
+                    div::-webkit-scrollbar-thumb { background: rgba(124, 58, 237, 0.3); border-radius: 10px; }
                     
-                    @keyframes pulse {
-                        0%, 100% { opacity: 1; transform: scale(1); }
-                        50% { opacity: 0.3; transform: scale(0.8); }
-                    }
-                    
-                    @keyframes spin {
-                        from { transform: translate(-50%, -50%) rotate(0deg); }
-                        to { transform: translate(-50%, -50%) rotate(360deg); }
+                    * {
+                        scroll-behavior: smooth;
                     }
                 `}
             </style>

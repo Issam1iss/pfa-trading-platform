@@ -12,7 +12,7 @@ export default function Login() {
 
     useEffect(() => {
         if (authService.isAuthenticated()) {
-            navigate('/home');  // ← REDIRIGE VERS HOMEPAGE
+            navigate('/workspace');
         }
     }, [navigate]);
 
@@ -24,7 +24,7 @@ export default function Login() {
         const result = await authService.login(email, password);
 
         if (result.success) {
-            navigate('/home');  // ← REDIRIGE VERS HOMEPAGE
+            navigate('/workspace');
         } else {
             setError(result.message || 'Identifiants incorrects');
         }
@@ -34,7 +34,23 @@ export default function Login() {
     return (
         <div style={styles.container}>
             <div style={styles.card}>
-                <h2 style={styles.title}>🔐 Connexion</h2>
+                {/* ✅ BOUTON RETOUR EN HAUT */}
+                <button
+                    onClick={() => navigate('/')}
+                    style={styles.backButton}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.color = '#60a5fa';
+                        e.currentTarget.style.transform = 'translateX(-4px)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.color = '#94a3b8';
+                        e.currentTarget.style.transform = 'translateX(0)';
+                    }}
+                >
+                    ← Retour à l'accueil
+                </button>
+
+                <h2 style={styles.title}>Connexion</h2>
                 {error && <div style={styles.error}>{error}</div>}
                 <form onSubmit={handleLogin}>
                     <div style={styles.field}>
@@ -86,12 +102,28 @@ const styles = {
         width: '400px',
         border: '1px solid rgba(100, 100, 255, 0.1)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+        position: 'relative',
+    },
+    // ✅ STYLE DU BOUTON RETOUR
+    backButton: {
+        position: 'absolute',
+        top: '16px',
+        left: '16px',
+        background: 'none',
+        border: 'none',
+        color: '#94a3b8',
+        fontSize: '14px',
+        cursor: 'pointer',
+        transition: 'all 0.3s ease',
+        padding: '4px 8px',
+        borderRadius: '6px',
     },
     title: {
         color: '#f8fafc',
         textAlign: 'center',
         marginBottom: '30px',
         fontSize: '24px',
+        marginTop: '10px',
     },
     field: {
         marginBottom: '20px',

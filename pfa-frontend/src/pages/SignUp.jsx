@@ -8,33 +8,26 @@ export default function SignUp() {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
     const handleSignUp = async (e) => {
         e.preventDefault();
         setError('');
-        setSuccess('');
 
         if (password !== confirmPassword) {
             setError('Les mots de passe ne correspondent pas');
             return;
         }
 
-        if (password.length < 6) {
-            setError('Le mot de passe doit contenir au moins 6 caractères');
-            return;
-        }
-
         setLoading(true);
+
         const result = await authService.signup(email, password);
 
         if (result.success) {
-            setSuccess('Compte créé avec succès ! Redirection...');
-            setTimeout(() => navigate('/login'), 2000);
+            navigate('/login');
         } else {
-            setError(result.message);
+            setError(result.message || 'Erreur lors de l\'inscription');
         }
         setLoading(false);
     };
@@ -42,9 +35,24 @@ export default function SignUp() {
     return (
         <div style={styles.container}>
             <div style={styles.card}>
-                <h2 style={styles.title}>📝 Inscription</h2>
+                {/* ✅ BOUTON RETOUR EN HAUT */}
+                <button
+                    onClick={() => navigate('/')}
+                    style={styles.backButton}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.color = '#60a5fa';
+                        e.currentTarget.style.transform = 'translateX(-4px)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.color = '#94a3b8';
+                        e.currentTarget.style.transform = 'translateX(0)';
+                    }}
+                >
+                    ← Retour à l'accueil
+                </button>
+
+                <h2 style={styles.title}>Inscription</h2>
                 {error && <div style={styles.error}>{error}</div>}
-                {success && <div style={styles.success}>{success}</div>}
                 <form onSubmit={handleSignUp}>
                     <div style={styles.field}>
                         <label style={styles.label}>Email</label>
@@ -63,7 +71,7 @@ export default function SignUp() {
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            placeholder="•••••••• (min 6 caractères)"
+                            placeholder="••••••••"
                             required
                             style={styles.input}
                         />
@@ -80,7 +88,7 @@ export default function SignUp() {
                         />
                     </div>
                     <button type="submit" disabled={loading} style={styles.button}>
-                        {loading ? 'Création...' : 'Créer mon compte'}
+                        {loading ? 'Inscription...' : "S'inscrire"}
                     </button>
                 </form>
                 <p style={styles.link}>
@@ -106,12 +114,28 @@ const styles = {
         width: '400px',
         border: '1px solid rgba(100, 100, 255, 0.1)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+        position: 'relative',
+    },
+    // ✅ STYLE DU BOUTON RETOUR
+    backButton: {
+        position: 'absolute',
+        top: '16px',
+        left: '16px',
+        background: 'none',
+        border: 'none',
+        color: '#94a3b8',
+        fontSize: '14px',
+        cursor: 'pointer',
+        transition: 'all 0.3s ease',
+        padding: '4px 8px',
+        borderRadius: '6px',
     },
     title: {
         color: '#f8fafc',
         textAlign: 'center',
         marginBottom: '30px',
         fontSize: '24px',
+        marginTop: '10px',
     },
     field: {
         marginBottom: '20px',
@@ -148,14 +172,6 @@ const styles = {
     error: {
         background: 'rgba(239, 68, 68, 0.2)',
         color: '#ef4444',
-        padding: '10px',
-        borderRadius: '8px',
-        marginBottom: '20px',
-        textAlign: 'center',
-    },
-    success: {
-        background: 'rgba(34, 197, 94, 0.2)',
-        color: '#22c55e',
         padding: '10px',
         borderRadius: '8px',
         marginBottom: '20px',

@@ -1,5 +1,6 @@
 // src/services/authService.js
 
+// ✅ URL CORRECTE POUR LE BACKEND SPRING BOOT
 const API_URL = 'http://localhost:8080/api/auth';
 
 export const authService = {
@@ -11,10 +12,18 @@ export const authService = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password })
             });
-            const data = await response.text();
-            return { success: response.ok, message: data };
+            
+            // ✅ GÉRER LA RÉPONSE CORRECTEMENT
+            if (response.ok) {
+                const data = await response.json();
+                return { success: true, data };
+            } else {
+                const errorText = await response.text();
+                return { success: false, message: errorText || 'Erreur lors de l\'inscription' };
+            }
         } catch (error) {
-            return { success: false, message: 'Erreur de connexion' };
+            console.error('❌ Erreur signup:', error);
+            return { success: false, message: 'Erreur de connexion au serveur' };
         }
     },
 
@@ -24,20 +33,24 @@ export const authService = {
             const response = await fetch(`${API_URL}/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',  // ✅ ENVOIE LES COOKIES
+                credentials: 'include',
                 body: JSON.stringify({ email, password })
             });
-            const data = await response.json();
-
+            
+            // ✅ VÉRIFIER SI LA RÉPONSE EST OK
             if (response.ok) {
+                const data = await response.json();
                 localStorage.setItem('authenticated', 'true');
                 localStorage.setItem('user', JSON.stringify(data));
                 return { success: true, data };
             } else {
-                return { success: false, message: data };
+                const errorData = await response.json().catch(() => ({}));
+                const message = errorData.message || errorData.error || 'Identifiants incorrects';
+                return { success: false, message };
             }
         } catch (error) {
-            return { success: false, message: 'Erreur de connexion' };
+            console.error('❌ Erreur login:', error);
+            return { success: false, message: 'Erreur de connexion au serveur' };
         }
     },
 
@@ -49,7 +62,7 @@ export const authService = {
                 credentials: 'include',
             });
         } catch (error) {
-            console.error('Erreur logout:', error);
+            console.error('❌ Erreur logout:', error);
         } finally {
             localStorage.removeItem('authenticated');
             localStorage.removeItem('user');
@@ -65,6 +78,16 @@ export const authService = {
     // ✅ GET USER
     getUser: () => {
         const user = localStorage.getItem('user');
-        return user ? JSON.parse(user) : null;
+        try {
+            return user ? JSON.parse(user) : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    // ✅ GET USER EMAIL
+    getUserEmail: () => {
+        const user = authService.getUser();
+        return user?.email || null;
     }
 };

@@ -32,7 +32,7 @@
         "operator": "cross_over",
         "leftSource": "sma_rapide",
         "rightSource": "sma_lent",
-        "label": "Croisement HAUT → BUY"
+        "label": "Croisement HAUT "
       }
     },
     {
@@ -63,7 +63,7 @@
         "operator": "cross_under",
         "leftSource": "sma_rapide",
         "rightSource": "sma_lent",
-        "label": "Croisement BAS → SELL"
+        "label": "Croisement BAS "
       }
     },
     {

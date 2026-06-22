@@ -152,59 +152,51 @@ public class DynamicStrategy implements Strategy {
         double value = 0;
         switch (indicatorType) {
             case "SMA":
-                value = calculateSMA(candles, period, currentIndex, source);
+                // ✅ Utilise Indicator.sma() avec source
+                value = Indicator.sma(candles, period, currentIndex, source);
                 break;
             case "EMA":
-                value = calculateEMA(candles, period, currentIndex, source);
+                // ✅ Utilise Indicator.ema() avec source
+                value = Indicator.ema(candles, period, currentIndex, source);
                 break;
             case "RSI":
-                value = Indicator.rsi(candles, period, currentIndex);
+                // ✅ Utilise Indicator.rsi() avec source
+                value = Indicator.rsi(candles, period, currentIndex, source);
                 break;
             case "MACD":
-                value = calculateMACD(candles, currentIndex);
+                // ✅ Utilise calculateMACD() avec source
+                value = calculateMACD(candles, currentIndex, source);
                 break;
             case "BB":
-                value = calculateBollingerBands(candles, period, currentIndex);
+                // ✅ Utilise calculateBollingerBands() avec source
+                value = calculateBollingerBands(candles, period, currentIndex, source);
                 break;
             default:
-                value = Indicator.sma(candles, period, currentIndex);
+                value = Indicator.sma(candles, period, currentIndex, source);
         }
+        
+        // Stocker la valeur précédente pour les croisements
+        if (currentIndex > 0 && indicatorValues.containsKey(nodeId)) {
+            previousValues.put(nodeId, indicatorValues.get(nodeId));
+        }
+        
         indicatorValues.put(nodeId, value);
     }
     
-    private double calculateSMA(List<Candle> candles, int period, int currentIndex, String source) {
-        if (currentIndex < period - 1) return 0;
-        
-        double sum = 0;
-        for (int i = currentIndex - period + 1; i <= currentIndex; i++) {
-            sum += getPriceBySource(candles.get(i), source);
-        }
-        return sum / period;
-    }
-    
-    private double calculateEMA(List<Candle> candles, int period, int currentIndex, String source) {
-        if (currentIndex < 0) return 0;
-        
-        double multiplier = 2.0 / (period + 1);
-        double currentPrice = getPriceBySource(candles.get(currentIndex), source);
-        
-        if (currentIndex == 0) return currentPrice;
-        
-        double previousEMA = calculateEMA(candles, period, currentIndex - 1, source);
-        return (currentPrice - previousEMA) * multiplier + previousEMA;
-    }
-    
-    private double calculateMACD(List<Candle> candles, int currentIndex) {
-        double ema12 = calculateEMA(candles, 12, currentIndex, "close");
-        double ema26 = calculateEMA(candles, 26, currentIndex, "close");
+    // ✅ MACD avec source
+    private double calculateMACD(List<Candle> candles, int currentIndex, String source) {
+        double ema12 = Indicator.ema(candles, 12, currentIndex, source);
+        double ema26 = Indicator.ema(candles, 26, currentIndex, source);
         return ema12 - ema26;
     }
     
-    private double calculateBollingerBands(List<Candle> candles, int period, int currentIndex) {
+    // ✅ Bollinger Bands avec source
+    private double calculateBollingerBands(List<Candle> candles, int period, int currentIndex, String source) {
         // Retourne la bande du milieu (SMA)
-        return calculateSMA(candles, period, currentIndex, "close");
+        return Indicator.sma(candles, period, currentIndex, source);
     }
     
+    // ✅ Méthode utilitaire pour récupérer le prix selon la source
     private double getPriceBySource(Candle candle, String source) {
         switch (source) {
             case "open": return candle.getOpen();
@@ -215,6 +207,9 @@ public class DynamicStrategy implements Strategy {
             default: return candle.getClose();
         }
     }
+    
+    // ✅ Map pour stocker les valeurs précédentes des indicateurs
+    private Map<String, Double> previousValues = new HashMap<>();
     
     private boolean checkConditionWithCross(List<Candle> candles, int currentIndex) {
         if (leftIndicatorId == null || rightIndicatorId == null) {
@@ -230,28 +225,38 @@ public class DynamicStrategy implements Strategy {
         
         // Gestion des croisements
         if ("cross_over".equals(conditionOperator)) {
-            if (!firstCalculation && previousLeftValue <= previousRightValue && currentLeft > currentRight) {
-                firstCalculation = false;
-                previousLeftValue = currentLeft;
-                previousRightValue = currentRight;
+            Double prevLeft = previousValues.get(leftIndicatorId);
+            Double prevRight = previousValues.get(rightIndicatorId);
+            if (prevLeft == null || prevRight == null) {
+                previousValues.put(leftIndicatorId, currentLeft);
+                previousValues.put(rightIndicatorId, currentRight);
+                return false;
+            }
+            if (prevLeft <= prevRight && currentLeft > currentRight) {
+                previousValues.put(leftIndicatorId, currentLeft);
+                previousValues.put(rightIndicatorId, currentRight);
                 return true;
             }
-            previousLeftValue = currentLeft;
-            previousRightValue = currentRight;
-            firstCalculation = false;
+            previousValues.put(leftIndicatorId, currentLeft);
+            previousValues.put(rightIndicatorId, currentRight);
             return false;
         }
         
         if ("cross_under".equals(conditionOperator)) {
-            if (!firstCalculation && previousLeftValue >= previousRightValue && currentLeft < currentRight) {
-                firstCalculation = false;
-                previousLeftValue = currentLeft;
-                previousRightValue = currentRight;
+            Double prevLeft = previousValues.get(leftIndicatorId);
+            Double prevRight = previousValues.get(rightIndicatorId);
+            if (prevLeft == null || prevRight == null) {
+                previousValues.put(leftIndicatorId, currentLeft);
+                previousValues.put(rightIndicatorId, currentRight);
+                return false;
+            }
+            if (prevLeft >= prevRight && currentLeft < currentRight) {
+                previousValues.put(leftIndicatorId, currentLeft);
+                previousValues.put(rightIndicatorId, currentRight);
                 return true;
             }
-            previousLeftValue = currentLeft;
-            previousRightValue = currentRight;
-            firstCalculation = false;
+            previousValues.put(leftIndicatorId, currentLeft);
+            previousValues.put(rightIndicatorId, currentRight);
             return false;
         }
         

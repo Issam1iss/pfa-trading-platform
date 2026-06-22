@@ -1,5 +1,5 @@
 // src/components/editor/StrategyEditor.jsx
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import ReactFlow, {
     addEdge,
     applyNodeChanges,
@@ -10,7 +10,26 @@ import ReactFlow, {
     Panel
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-
+import { useNavigate } from 'react-router-dom';
+import { 
+    LogOut, 
+    Settings, 
+    Play, 
+    Loader2, 
+    X,
+    User,
+    Calendar,
+    DollarSign,
+    TrendingDown,
+    BarChart3,
+    Coins,
+    Globe,
+    Mail,
+    ChevronRight,
+    Sparkles,
+    AlertCircle
+} from 'lucide-react';
+import { authService } from '../../services/authService';
 import IndicatorNode from './nodes/IndicatorNode';
 import ConditionNode from './nodes/ConditionNode';
 import ActionNode from './nodes/ActionNode';
@@ -27,85 +46,77 @@ const nodeTypes = {
     exit: ExitConditionNode,
 };
 
-// ✅ NŒUDS INITIAUX AVEC LES BONS HANDLES
+// Nœuds initiaux avec 2 indicateurs SMA pour tester le crossover
 const initialNodes = [
     {
         id: '1',
         type: 'indicator',
-        position: { x: 100, y: 100 },
+        position: { x: 350, y: 100 },
         data: {
             type: 'SMA',
             period: 20,
-            label: 'SMA Lent',
-            source: 'close',
-            onUpdate: null  // Sera remplacé par la vraie fonction
+            label: 'SMA Lent'
         }
     },
     {
         id: '2',
         type: 'indicator',
-        position: { x: 100, y: 250 },
+        position: { x: 350, y: 250 },
         data: {
             type: 'SMA',
             period: 5,
-            label: 'SMA Rapide',
-            source: 'close',
-            onUpdate: null
+            label: 'SMA Rapide'
         }
     },
     {
         id: '3',
         type: 'condition',
-        position: { x: 350, y: 175 },
+        position: { x: 600, y: 175 },
         data: {
             operator: 'cross_over',
             leftSource: '2',
             rightSource: '1',
-            label: 'Croisement HAUT',
-            onUpdate: null
+            label: 'Croisement HAUT'
         }
     },
     {
         id: '4',
         type: 'action',
-        position: { x: 600, y: 175 },
+        position: { x: 850, y: 175 },
         data: {
             action: 'BUY',
-            label: 'Achat',
-            onUpdate: null
+            label: 'Achat'
         }
     },
     {
         id: '5',
         type: 'exit',
-        position: { x: 600, y: 300 },
+        position: { x: 850, y: 300 },
         data: {
             exitType: 'both',
             stopLossPct: 2,
             takeProfitPct: 5,
-            label: 'Stop Loss / Take Profit',
-            onUpdate: null
+            label: 'Stop Loss / Take Profit'
         }
     },
 ];
 
-// ✅ EDGES CORRECTS
 const initialEdges = [
     {
-        id: 'e1-3-left',
+        id: 'e1-3',
         source: '1',
         target: '3',
         sourceHandle: 'out',
-        targetHandle: 'left',
+        targetHandle: 'in',
         animated: true,
         style: { stroke: '#888', strokeWidth: 2 }
     },
     {
-        id: 'e2-3-right',
+        id: 'e2-3',
         source: '2',
         target: '3',
         sourceHandle: 'out',
-        targetHandle: 'right',
+        targetHandle: 'in',
         animated: true,
         style: { stroke: '#888', strokeWidth: 2 }
     },
@@ -130,7 +141,13 @@ const initialEdges = [
 ];
 
 export default function StrategyEditor() {
-    const [nodes, setNodes] = useState([]);
+    const navigate = useNavigate();
+    const user = authService.getUser()
+    const handleLogout = async () => {
+        await authService.logout();
+        navigate('/login');
+    };    
+    const [nodes, setNodes] = useState(initialNodes);
     const [edges, setEdges] = useState(initialEdges);
     const [results, setResults] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -139,7 +156,7 @@ export default function StrategyEditor() {
     const [showParamsPanel, setShowParamsPanel] = useState(false);
     const [candleData, setCandleData] = useState([]);
     const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-    const [isInitialized, setIsInitialized] = useState(false);
+
     
     // Paramètres du backtest
     const [backtestParams, setBacktestParams] = useState({
@@ -155,42 +172,6 @@ export default function StrategyEditor() {
     
     const reactFlowWrapper = useRef(null);
     const [reactFlowInstance, setReactFlowInstance] = useState(null);
-
-    // ✅ METTRE À JOUR LES DONNÉES D'UN NŒUD
-    const updateNodeData = useCallback((nodeId, newData) => {
-        console.log(`🔄 Mise à jour du nœud ${nodeId}:`, newData);
-        setNodes((nds) =>
-            nds.map((node) => {
-                if (node.id === nodeId) {
-                    return { 
-                        ...node, 
-                        data: { 
-                            ...node.data, 
-                            ...newData,
-                            onUpdate: updateNodeData 
-                        } 
-                    };
-                }
-                return node;
-            })
-        );
-    }, []);
-
-    // ✅ INITIALISER LES NŒUDS AVEC LA BONNE FONCTION
-    useEffect(() => {
-        if (!isInitialized) {
-            const initializedNodes = initialNodes.map(node => ({
-                ...node,
-                data: {
-                    ...node.data,
-                    onUpdate: updateNodeData
-                }
-            }));
-            setNodes(initializedNodes);
-            setIsInitialized(true);
-            console.log('✅ Nœuds initialisés avec onUpdate');
-        }
-    }, [updateNodeData, isInitialized]);
 
     const onNodesChange = useCallback(
         (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
@@ -215,6 +196,17 @@ export default function StrategyEditor() {
         setSelectedNode(null);
     }, []);
 
+    // Mettre à jour les données d'un nœud
+    const updateNodeData = useCallback((nodeId, newData) => {
+        setNodes((nds) =>
+            nds.map((node) =>
+                node.id === nodeId
+                    ? { ...node, data: { ...node.data, ...newData } }
+                    : node
+            )
+        );
+    }, []);
+
     // Ajouter un nouveau nœud avec callback de mise à jour
     const addNode = (type) => {
         const defaultData = getDefaultData(type);
@@ -233,22 +225,15 @@ export default function StrategyEditor() {
     const getDefaultData = (type) => {
         switch (type) {
             case 'indicator':
-                return { 
-                    type: 'SMA', 
-                    period: 14, 
-                    label: 'Nouvel Indicateur', 
-                    source: 'close',
-                    maColor: '#f59e0b',
-                    maWidth: 2
-                };
+                return { type: 'SMA', period: 14, label: 'Nouvel Indicateur', onUpdate: updateNodeData };
             case 'condition':
-                return { operator: '>', label: 'Nouvelle Condition' };
+                return { operator: '>', label: 'Nouvelle Condition', onUpdate: updateNodeData };
             case 'action':
-                return { action: 'BUY', label: 'Nouvelle Action' };
+                return { action: 'BUY', label: 'Nouvelle Action', onUpdate: updateNodeData };
             case 'exit':
-                return { exitType: 'both', stopLossPct: 2, takeProfitPct: 5, label: 'Stop Loss / Take Profit' };
+                return { exitType: 'both', stopLossPct: 2, takeProfitPct: 5, label: 'Stop Loss / Take Profit', onUpdate: updateNodeData };
             default:
-                return {};
+                return { onUpdate: updateNodeData };
         }
     };
 
@@ -263,8 +248,9 @@ export default function StrategyEditor() {
         }
     };
 
-    // ✅ EXPORTER LA STRATÉGIE
+    // Exporter la stratégie en JSON
     const exportStrategy = () => {
+        // Nettoyer les fonctions des données avant export
         const cleanNodes = nodes.map(node => {
             const { onUpdate, ...cleanData } = node.data;
             return {
@@ -276,36 +262,29 @@ export default function StrategyEditor() {
         });
         
         const strategy = {
-            version: '2.0',
-            exportedAt: new Date().toISOString(),
             nodes: cleanNodes,
             edges: edges.map(edge => ({
                 id: edge.id,
                 source: edge.source,
                 target: edge.target,
-                sourceHandle: edge.sourceHandle || null,
-                targetHandle: edge.targetHandle || null,
-                animated: edge.animated !== undefined ? edge.animated : true,
-                style: edge.style || { stroke: '#888', strokeWidth: 2 }
-            }))
+                sourceHandle: edge.sourceHandle,
+                targetHandle: edge.targetHandle
+            })),
+            exportedAt: new Date().toISOString(),
+            version: '2.0'
         };
         
-        console.log("📤 Export de la stratégie:", strategy);
-        
         const dataStr = JSON.stringify(strategy, null, 2);
-        const blob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        const exportFileDefaultName = `strategy_${Date.now()}.json`;
         
         const linkElement = document.createElement('a');
-        linkElement.setAttribute('href', url);
-        linkElement.setAttribute('download', `strategy_${Date.now()}.json`);
-        document.body.appendChild(linkElement);
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', exportFileDefaultName);
         linkElement.click();
-        document.body.removeChild(linkElement);
-        URL.revokeObjectURL(url);
     };
 
-    // ✅ IMPORTER LA STRATÉGIE
+    // Importer une stratégie depuis JSON
     const importStrategy = (event) => {
         const file = event.target.files[0];
         console.log("📂 Fichier sélectionné:", file?.name);
@@ -326,7 +305,7 @@ export default function StrategyEditor() {
                     return;
                 }
                 
-                // ✅ RESTAURER TOUTES LES DONNÉES DES NŒUDS
+                // RESTAURER TOUTES LES DONNÉES DES NŒUDS
                 const restoredNodes = strategy.nodes.map(node => {
                     const data = node.data || {};
                     let restoredData = { ...data };
@@ -346,7 +325,7 @@ export default function StrategyEditor() {
                                 onUpdate: updateNodeData
                             };
                             break;
-                            
+                        
                         case 'condition':
                             restoredData = {
                                 ...restoredData,
@@ -357,7 +336,7 @@ export default function StrategyEditor() {
                                 onUpdate: updateNodeData
                             };
                             break;
-                            
+                        
                         case 'action':
                             restoredData = {
                                 ...restoredData,
@@ -366,7 +345,7 @@ export default function StrategyEditor() {
                                 onUpdate: updateNodeData
                             };
                             break;
-                            
+                        
                         case 'exit':
                             restoredData = {
                                 ...restoredData,
@@ -377,7 +356,7 @@ export default function StrategyEditor() {
                                 onUpdate: updateNodeData
                             };
                             break;
-                            
+                        
                         default:
                             restoredData = {
                                 ...restoredData,
@@ -488,21 +467,7 @@ export default function StrategyEditor() {
         }
     };
 
-    // ✅ RÉINITIALISER LA STRATÉGIE PAR DÉFAUT
-    const resetToDefaultStrategy = () => {
-        const resetNodes = initialNodes.map(node => ({
-            ...node,
-            data: {
-                ...node.data,
-                onUpdate: updateNodeData
-            }
-        }));
-        setNodes(resetNodes);
-        setEdges(initialEdges);
-        alert('✅ Stratégie réinitialisée !');
-    };
-
-    // Panneau de paramètres flottant
+    // Panneau de paramètres flottant - TOUS LES CHAMPS EN TEXT
     const ParametersPanel = () => (
         <div style={{
             position: 'fixed',
@@ -514,21 +479,29 @@ export default function StrategyEditor() {
             border: '1px solid #334155',
             width: '320px',
             zIndex: 200,
-            boxShadow: '0 10px 25px rgba(0,0,0,0.3)'
+            boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+            fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
         }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
-                <h4 style={{ color: '#f8fafc', margin: 0 }}>⚙️ Paramètres du Backtest</h4>
+                <h4 style={{ color: '#f8fafc', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Settings size={16} color="#f59e0b" />
+                    Paramètres du Backtest
+                </h4>
                 <button 
                     onClick={() => setShowParamsPanel(false)} 
                     style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '18px' }}
                 >
-                    ✕
+                    <X size={18} />
                 </button>
             </div>
             
+            {/* Capital initial */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    💰 Capital initial (€)
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <DollarSign size={12} color="#94a3b8" />
+                        Capital initial
+                    </span>
                 </label>
                 <input
                     type="text"
@@ -546,15 +519,20 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                     placeholder="10000"
                 />
             </div>
             
+            {/* Commission */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    💸 Commission (€)
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Coins size={12} color="#94a3b8" />
+                        Commission
+                    </span>
                 </label>
                 <input
                     type="text"
@@ -572,15 +550,20 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                     placeholder="1"
                 />
             </div>
             
+            {/* Slippage */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📉 Slippage (%)
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <TrendingDown size={12} color="#94a3b8" />
+                        Slippage (%)
+                    </span>
                 </label>
                 <input
                     type="text"
@@ -598,15 +581,20 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                     placeholder="0.0001"
                 />
             </div>
             
+            {/* Taille position */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📊 Taille position (€)
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <BarChart3 size={12} color="#94a3b8" />
+                        Taille position
+                    </span>
                 </label>
                 <input
                     type="text"
@@ -624,15 +612,20 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                     placeholder="10000"
                 />
             </div>
             
+            {/* Paire de devises */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📊 Paire de devises
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Globe size={12} color="#94a3b8" />
+                        Paire de devises
+                    </span>
                 </label>
                 <div style={{ 
                     display: 'grid', 
@@ -649,7 +642,8 @@ export default function StrategyEditor() {
                             background: '#1e293b', 
                             border: '1px solid #4c1d95',
                             color: 'white',
-                            fontSize: '13px'
+                            fontSize: '13px',
+                            fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                         }}
                     >
                         <option value="EUR">🇪🇺 EUR</option>
@@ -676,7 +670,8 @@ export default function StrategyEditor() {
                             background: '#1e293b', 
                             border: '1px solid #4c1d95',
                             color: 'white',
-                            fontSize: '13px'
+                            fontSize: '13px',
+                            fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                         }}
                     >
                         <option value="USD">🇺🇸 USD</option>
@@ -690,14 +685,16 @@ export default function StrategyEditor() {
                         <option value="MAD">🇲🇦 MAD</option>
                     </select>
                 </div>
-                <div style={{ fontSize: '10px', color: '#64748b', marginTop: '5px', textAlign: 'center' }}>
-                    1 {backtestParams.baseCurrency} = ? {backtestParams.targetCurrency}
-                </div>
+                
             </div>
             
+            {/* Date de début */}
             <div style={{ marginBottom: '12px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📅 Date de début
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Calendar size={12} color="#94a3b8" />
+                        Date de début
+                    </span>
                 </label>
                 <input
                     type="date"
@@ -710,14 +707,19 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                 />
             </div>
             
+            {/* Date de fin */}
             <div style={{ marginBottom: '20px' }}>
                 <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
-                    📅 Date de fin
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Calendar size={12} color="#94a3b8" />
+                        Date de fin
+                    </span>
                 </label>
                 <input
                     type="date"
@@ -730,11 +732,13 @@ export default function StrategyEditor() {
                         background: '#0f172a', 
                         border: '1px solid #4c1d95',
                         color: 'white',
-                        fontSize: '14px'
+                        fontSize: '14px',
+                        fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
                     }}
                 />
             </div>
             
+            {/* Bouton lancer */}
             <button
                 onClick={() => {
                     handleRunBacktest(backtestParams);
@@ -750,17 +754,75 @@ export default function StrategyEditor() {
                     color: 'white', 
                     cursor: isLoading ? 'not-allowed' : 'pointer', 
                     fontWeight: 'bold',
-                    fontSize: '14px'
+                    fontSize: '14px',
+                    fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px'
                 }}
             >
-                {isLoading ? '⏳ Exécution...' : '▶ Lancer le backtest'}
+                {isLoading ? <Loader2 size={16} className="spin" /> : <Play size={16} />}
+                {isLoading ? 'Exécution...' : 'Lancer le backtest'}
             </button>
         </div>
     );
 
     return (
-        <div style={{ height: '100vh', width: '100vw', display: 'flex', margin: 0, padding: 0 }}>
-            
+        <div style={{ height: '100vh', width: '100vw', display: 'flex', flexDirection: 'column', margin: 0, padding: 0, fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}>
+
+            {/* HEADER AVEC LOGOUT */}
+           <div style={{
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '8px 24px',
+    background: '#0c0e1a',
+    borderBottom: '1px solid rgba(100, 100, 255, 0.1)',
+    flexShrink: 0,
+    zIndex: 10,
+    height: '50px',
+    fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
+}}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        
+    </div>
+
+    {/* MESSAGE DÉPLACÉ À DROITE AVEC LE BOUTON */}
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <span style={{ color: '#64748b', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <User size={12} color="#64748b" />
+            {user?.email?.split('@')[0] || 'User'}
+        </span>
+        <button
+            onClick={handleLogout}
+            style={{
+                padding: '4px 14px',
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: '8px',
+                color: '#ef4444',
+                cursor: 'pointer',
+                fontWeight: 'bold',
+                fontSize: '12px',
+                transition: 'all 0.3s ease',
+                fontFamily: 'Inter, system-ui, -apple-system, sans-serif', // 👈 POLICE ICI
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+            }}
+            onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(239, 68, 68, 0.3)';
+            }}
+            onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)';
+            }}
+        >
+            <LogOut size={12} />
+            Déconnexion
+        </button>
+    </div>
+</div>
             {/* Sidebar à gauche */}
             <Sidebar 
                 onAddNode={addNode}
@@ -774,8 +836,8 @@ export default function StrategyEditor() {
                 onToggleSidebar={setIsSidebarExpanded}
             />
             
-            {/* Contenu principal */}
-            <div style={{ flex: 1, marginLeft: isSidebarExpanded ? '280px' : '60px', display: 'flex', flexDirection: 'column', transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}>
+            {/* Contenu principal avec décalage pour la sidebar */}
+            <div style={{ flex: 1, marginLeft: '280px', display: 'flex', flexDirection: 'column' }}>
                 
                 <Toolbar
                     onShowCandles={() => setShowCandles(true)}
@@ -816,8 +878,9 @@ export default function StrategyEditor() {
                                 backgroundColor: '#f8fafc'
                             }}
                         />
-                        <Panel position="top-left" style={{ backgroundColor: 'rgba(255,255,255,0.9)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px' }}>
-                            🖱️ Glissez-déposez des blocs | Connectez les entrées/sorties
+                        <Panel position="top-left" style={{ backgroundColor: 'rgba(255,255,255,0.9)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}>
+                            <Sparkles size={12} style={{ display: 'inline', marginRight: '6px' }} />
+                            Glissez-déposez des blocs | Connectez les entrées/sorties
                         </Panel>
                     </ReactFlow>
                 </div>
